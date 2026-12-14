@@ -5,7 +5,7 @@ import os
 
 import Metashape as M
 
-from msd_common import (Stop, aligned, from_internal, marker_crs, marker_errors, sample_tie_points, say, say_errors,
+from msd_common import (Stop, aligned, from_internal, marker_crs, marker_errors, pinned, read_points, sample_tie_points, say, say_errors,
                         target_crs)
 
 NODATA_IN = -32767
@@ -16,6 +16,12 @@ def parts(ctx):
     p = ctx.cfg["parts"]
     if any(c.label.startswith("PART_") for c in ctx.doc.chunks):
         raise Stop("PART chunk'ları zaten var.")
+    if p["groups"]:
+        known = {g.label for g in master.camera_groups}
+        unknown = {n for grp in p["groups"] for n in grp} - known
+        if len(p["groups"]) != p["count"] or unknown:
+            raise Stop("parts.groups %d liste olmalı; bilinmeyen grup: %s; mevcut: %s"
+                       % (p["count"], sorted(unknown), sorted(known)))
     crs = target_crs(ctx)
     pts = [from_internal(master, q, crs) for q in sample_tie_points(master)]
     n = len(pts)
@@ -44,7 +50,7 @@ def parts(ctx):
         if pt.valid and i % 4 == 0:
             q = from_internal(master, M.Vector([pt.coord.x, pt.coord.y, pt.coord.z]) / pt.coord.w, crs)
             track_u[pt.track_id] = uv(q.x, q.y)[0]
-    seen = {c.label: [track_u[pr.track_id] for pr in tp.projections[c] if pr.track_id in track_u]
+    seen = {c.photo.path: [track_u[pr.track_id] for pr in tp.projections[c] if pr.track_id in track_u]
             for c in aligned(master)}
     info = []
     for i in range(p["count"]):
@@ -70,8 +76,11 @@ def parts(ctx):
         part.region = region
         m_ = p["camera_margin_m"]
         keys = {k for k, v in seen.items() if sum(a - m_ <= u <= b + m_ for u in v) >= 25}
+        if p["groups"]:  # yalnız bu PART'a ait uçuş grupları
+            wanted = set(p["groups"][i])
+            keys &= {c.photo.path for c in master.cameras if c.group and c.group.label in wanted}
         for c in part.cameras:
-            c.enabled = c.enabled and c.label in keys
+            c.enabled = c.enabled and c.photo.path in keys
         rec = {"part": i + 1, "count": p["count"], "origin": [mx, my], "theta": th, "u": [a, b], "v": [vlo, vhi],
                "epsg": ctx.cfg["target"]["epsg"], "cameras": sum(c.enabled for c in part.cameras)}
         part.meta["msdrone/part"] = json.dumps(rec)
@@ -97,7 +106,7 @@ def cloud(ctx, only=None):
             continue
         say(part.label, "depth maps başlıyor")
         if not part.depth_maps:
-            part.buildDepthMaps(downscale=c["downscale"], filter_mode=mode)
+            part.buildDepthMaps(downscale=c["downscale"], filter_mode=mode, reuse_depth=False)
             ctx.save()
         part.buildPointCloud(point_colors=True, point_confidence=True)
         ctx.save()
@@ -117,28 +126,20 @@ def ground(ctx):
     ctx.report("ground", out)
 
 
-def _read_ykn(t):
-    cols, rows = t["columns"], {}
-    path = os.path.expanduser(t["ykn_file"])
-    with open(path, encoding="utf-8-sig") as f:
-        lines = [ln.strip() for ln in f if ln.strip()][t["skip_rows"]:]
-    for ln in lines:
-        v = [s.strip() for s in ln.split(t["delimiter"])]
-        d = {k: v[i] for i, k in enumerate(cols) if i < len(v)}
-        rows[d["n"]] = M.Vector([float(d["x"]), float(d["y"]), float(d["z"])])
-    return rows
-
-
 def _new_refs(ctx, chunk, crs):
     """Markerların hedef sistemdeki yeni koordinatları ve kullanılacak CRS."""
     t = ctx.cfg["target"]
     labels = [m.label for m in chunk.markers if m.reference.location]
     if t["ykn_file"]:
-        rows = _read_ykn(t)
-        missing = [x for x in labels if x not in rows]
-        if missing:
-            raise Stop("YKN dosyasında eksik marker: %s" % missing)
-        return {x: rows[x] for x in labels}, crs
+        rows = {k.lower(): v for k, v in read_points(t["ykn_file"], t["columns"], t["delimiter"]).items()}
+        missing = [m.label for m in chunk.markers if m.reference.location and m.label.lower() not in rows]
+        used = [x for x in missing if pinned(next(m for m in chunk.markers if m.label == x))]
+        if used:
+            raise Stop("Stereo70 listesinde işaretli marker eksik: %s" % used)
+        for m in chunk.markers:
+            if m.label in missing:  # projeksiyonsuz ve listede yok: çözüme katma
+                m.reference.enabled = False
+        return {x: rows[x.lower()] for x in labels if x.lower() in rows}, crs
     if t["ykn_already_target"]:
         if marker_crs(chunk).name != crs.name:
             raise Stop("ykn_already_target=true ama marker CRS'i %s" % marker_crs(chunk).name)
@@ -284,7 +285,10 @@ def export_asc(ctx):
     cols = [k[0] for k in cells]
     rows = [k[1] for k in cells]
     c0, c1, r0, r1 = min(cols), max(cols), min(rows), max(rows)
-    path = ctx.cfg["export"]["asc_path"] or os.path.join(os.path.dirname(ctx.project), "DEM_1m.asc")
+    folder = os.path.dirname(ctx.project)
+    export_dir = os.path.join(os.path.dirname(folder), "_DataExport")
+    path = ctx.cfg["export"]["asc_path"] or os.path.join(export_dir if os.path.isdir(export_dir) else folder,
+                                                         "DEM_1m.asc")
     path = os.path.expanduser(path)
     with open(path, "w") as f:
         f.write("ncols %d\nnrows %d\nxllcorner %.3f\nyllcorner %.3f\ncellsize %g\nNODATA_value %s\n"

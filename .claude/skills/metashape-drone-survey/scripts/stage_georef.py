@@ -5,7 +5,7 @@ import os
 
 import Metashape as M
 
-from msd_common import (MASTER, WGS84, Stop, aligned, fix_camera_crs, marker_crs, marker_errors, pinned, sample_tie_points,
+from msd_common import (MASTER, WGS84, Stop, aligned, apply_reference_settings, fix_camera_crs, marker_crs, read_points, marker_errors, pinned, sample_tie_points,
                         say, say_errors)
 
 
@@ -128,14 +128,40 @@ def markers_set(ctx, picks_path, pin=True):
         say_errors(marker_errors(chunk))
 
 
+def import_ykn(ctx):
+    """_References içindeki BLh listesinden marker oluşturur / referanslarını yazar."""
+    chunk = ctx.chunk()
+    m_cfg = ctx.cfg["markers"]
+    if not m_cfg["ykn_file"]:
+        raise Stop("markers.ykn_file boş.")
+    rows = read_points(m_cfg["ykn_file"], m_cfg["columns"], m_cfg["delimiter"])
+    crs = M.CoordinateSystem("EPSG::%d" % m_cfg["epsg"])
+    if m_cfg["epsg"] == 4326 and any(abs(p.x) > 180 or abs(p.y) > 90 for p in rows.values()):
+        raise Stop("Dosya enlem/boylam gibi değil. BLh dosyasını verdiğinizden ve columns ayarından emin olun.")
+    existing = {m.label.lower(): m for m in chunk.markers}
+    added = 0
+    for name, point in rows.items():
+        m = existing.get(name.lower())
+        if m is None:
+            m = chunk.addMarker()
+            m.label = name
+            added += 1
+        m.reference.location = point
+    chunk.marker_crs = crs
+    fix_camera_crs(chunk)
+    apply_reference_settings(chunk, ctx.cfg["reference"])
+    ctx.save()
+    say("YKN: %d nokta okundu, %d yeni marker, CRS %s" % (len(rows), added, crs.name))
+
+
 def checkpoints(ctx):
     chunk = ctx.chunk()
-    names = set(ctx.cfg["markers"]["check_points"])
-    unknown = names - {m.label for m in chunk.markers}
+    names = {n.lower() for n in ctx.cfg["markers"]["check_points"]}
+    unknown = names - {m.label.lower() for m in chunk.markers}
     if unknown:
         raise Stop("Check point adı markerlarda yok: %s" % sorted(unknown))
     for m in chunk.markers:
-        if m.label in names:
+        if m.label.lower() in names:
             m.reference.enabled = False
     check = [m.label for m in chunk.markers if not m.reference.enabled]
     control = [m.label for m in chunk.markers if m.reference.enabled]
@@ -164,34 +190,35 @@ def optimize(ctx):
     control = [m for m in chunk.markers if m.reference.enabled and m.reference.location and len(pinned(m)) >= 2]
     if len(control) < 3:
         raise Stop("En az 3 kontrol YKN'si ve her birinde 2+ pinli fotoğraf gerekli (şu an %d)." % len(control))
-    for m in chunk.markers:
-        acc = ctx.cfg["markers"]["accuracy_m"]
-        m.reference.accuracy = M.Vector([acc, acc, acc])
+    apply_reference_settings(chunk, ctx.cfg["reference"])
+    not_fixed = 0
     for cam in chunk.cameras:
-        cam.reference.enabled = bool(o["use_camera_reference"])
+        cam.reference.enabled = bool(o["use_camera_reference"]) and cam.reference.location is not None
+        cam.reference.rotation_enabled = False
         if o["use_camera_reference"]:
-            a = o["camera_accuracy_m"]
-            cam.reference.accuracy = M.Vector([a, a, a])
-    fit = dict(fit_f=True, fit_cx=True, fit_cy=True, fit_k1=True, fit_k2=True, fit_k3=True, fit_p1=True, fit_p2=True,
-               fit_b1=o["fit_b1_b2"], fit_b2=o["fit_b1_b2"], fit_k4=o["fit_k4"])
+            cam.reference.accuracy = M.Vector(ctx.cfg["reference"]["camera_accuracy_m"])
+            meta = cam.photo.meta
+            if "DJI/RtkFlag" in meta.keys() and meta["DJI/RtkFlag"] != "50":
+                not_fixed += 1
+    if not_fixed:
+        say("UYARI: %d fotoğrafta RTK fix yok (RtkFlag != 50). Bu kameralar için 0.04 m doğruluk iyimser; "
+            "MRK/Timestamp dosyalarını kontrol edin." % not_fixed)
     before = len(aligned(chunk))
-    chunk.optimizeCameras(**fit)
-    removed = {}
+    removed = 0
     if o["gradual_selection"]:
-        F = M.TiePoints.Filter
-        for name, crit, frac in (("reconstruction_uncertainty", F.ReconstructionUncertainty, 0.4),
-                                 ("projection_accuracy", F.ProjectionAccuracy, 0.3),
-                                 ("reprojection_error", F.ReprojectionError, 0.1)):
-            removed[name] = _gradual(chunk, crit, o[name], frac)
-            chunk.optimizeCameras(**fit)
+        removed = _gradual(chunk, M.TiePoints.Filter.ReprojectionError, o["reprojection_error"],
+                           o["max_removed_fraction"])
+    chunk.optimizeCameras(fit_f=True, fit_cx=True, fit_cy=True, fit_k1=True, fit_k2=True, fit_k3=True, fit_p1=True,
+                          fit_p2=True, fit_b1=o["fit_b1_b2"], fit_b2=o["fit_b1_b2"], fit_k4=o["fit_k4"],
+                          adaptive_fitting=False)
     if len(aligned(chunk)) < before:
         raise Stop("Optimizasyon %d kameranın hizalamasını düşürdü; KAYDEDİLMEDİ. optimize.gradual_selection=false "
-                   "ile çalıştırın ya da eşikleri yükseltin." % (before - len(aligned(chunk))))
+                   "ile çalıştırın ya da eşiği yükseltin." % (before - len(aligned(chunk))))
     ctx.save()
-    say("silinen tie point:", removed)
+    say("silinen tie point (reprojection error):", removed)
     err = marker_errors(chunk)
     say_errors(err)
-    ctx.report("optimize", dict(err, removed_tie_points=removed))
+    ctx.report("optimize", dict(err, removed_tie_points=removed, cameras_without_rtk_fix=not_fixed))
 
 
 def save_master(ctx):

@@ -15,43 +15,31 @@ Scriptler Metashape'in kendi Python'unda, arayüz olmadan çalışır:
 Her komut `[MSD] OK`, `[MSD] STOP <neden>` ya da `[MSD] ERROR` ile biter. STOP beklenen bir durmadır: nedeni
 kullanıcıya söyle, eşiği gevşetip ya da adımı atlayıp geçme. Raporlar `<proje>_msdrone/`, loglar config'in yanındaki `logs/`.
 
+## İşlem sırası
+**Her projede önce `references/islem-sirasi.md` dosyasını oku ve o sırayı izle**; kullanıcıya adımları yeniden sorma.
+
+Çalışma klasörü: `_Sources` (fotoğraflar), `_Project` (`.psx`, `config.json`, MASTER, raporlar),
+`_References` (YKN listeleri), `_DataExport` (teslim; varsa `DEM_1m.asc` buraya yazılır).
+
 ## Başlamadan
-1. Kullanıcı fotoğrafları tek chunk'a alıp projeyi kaydeder ve **Metashape'te projeyi kapatır** (açıksa kayıt yapılamaz).
-2. `assets/config.example.json` dosyasını projenin yanına kopyalayıp doldur. Bilmediğin değeri uydurma:
-   YKN/H_MN kaynağı ve check point adlarını kullanıcıya sor. Ayar anahtarları ve varsayılanlar `scripts/msd_common.py` içinde.
-3. `status` çalıştır: chunk, kamera, GPS doğruluğu, marker durumu. Hangi adımda kalındığını buradan anla;
-   yapılmış adımı tekrarlama.
-4. İlk kez çalışıyorsan önemli projenin `.psx` + `.files` yedeği olup olmadığını sor.
+1. Kullanıcı projeyi kaydedip **Metashape'te kapatmış olmalı**.
+2. `assets/config.example.json` dosyasını `_Project/config.json` olarak kopyalayıp doldur. Bilmediğin değeri uydurma:
+   `_References` içindeki dosya adlarına ve ilk satırlarına bak, check point adlarını kullanıcıdan al.
+3. `status` çalıştır; hangi adımda kalındığını buradan anla, yapılmış adımı tekrarlama.
+4. `.psx` + `.files` yedeği olup olmadığını sor.
 
-Uzun komutları (align, cloud, dem) arka planda çalıştır; binlerce fotoğrafta saatler sürer.
-
-## Adımlar
-| # | İş | Komut | Sonrasında kontrol et |
-|---|---|---|---|
-| 1 | Fotoğraflar tek chunk | (kullanıcı) | |
-| 2 | Image Quality | `quality` | <0.5 olanlar devre dışı kalır, silinmez; %10'u aşarsa sor |
-| 3 | Align Photos (High) | `align` | Hizalanmayanlar |
-| 4 | YKN markerları | `markers-preview` / `markers-set` | aşağıya bak; **önce kullanıcı koordinatları yükler** |
-| 5 | Check point'ler unchecked | `checkpoints` | kontrol ve check listesi |
-| 6 | Camera optimization | `optimize` | RMSE; check hatası kontrolün 2-3 katıysa ya da >10 cm ise dur, hatalı YKN/pini ara |
-| 7 | MASTER_FINAL_ALIGNMENT | `save-master` | proje yanında ayrı .psx yedeği; var olanın üzerine yazmaz |
-| 8 | 4 PART | `parts` | kamera sayıları |
-| 9 | High + Mild point cloud | `cloud [PART_n]` | nokta sayıları birbirine yakın mı |
-| 10 | Ground classification | `ground` | kullanıcıdan bir PART'ı arayüzde gözle kontrol etmesini iste |
-| 11-12 | Stereo70 + H_MN, Update Transform | `transform` | **önce `references/koordinat.md` oku**; RMSE |
-| 13 | Ground'dan DEM | `dem` | Z aralığı mantıklı mı |
-| 14, 16 | Birleştir + 1 m ASC | `export-asc` | PART bindirme farkı (medyan birkaç cm olmalı); .prj yanında |
-
-15 (Outer Boundary) istenmiyor. 6. adımdan sonra ve 11-12'den sonra RMSE tablosunu kullanıcıya göster.
+Uzun komutları (align, cloud, dem) arka planda çalıştır; büyük setlerde saatler sürer.
+`optimize` ve `transform` sonrasında RMSE tablosunu kullanıcıya göster. Check point hatası kontrolün 2-3 katıysa ya da
+10 cm'yi aşıyorsa dur, hatalı YKN/pini ara. `export-asc` PART bindirme farkının medyanı birkaç cm olmalı.
 
 ## Marker işaretleme (adım 4)
 Kodlu hedef yoksa markerları görüntüden sen işaretlersin.
-1. Kullanıcı YKN koordinatlarını Reference panelinden içe aktarır (Create new markers), kaydeder, projeyi kapatır.
+1. `import-ykn` BLh listesinden markerları oluşturur (kullanıcı elle içe aktardıysa gerek yok).
 2. `markers-preview` → `<proje>_msdrone/crops/*.jpg` ve `crops.json`. İlk tur geniş penceredir (1200 px).
 3. Her kırpımı Read ile aç. YKN hedefinin merkezini kırpım pikselinde bul (sol üst 0,0). Kaba konumları
    `{"<crop_id>": [x, y]}` olarak yaz ve `markers-set picks.json --approx`.
 4. `markers-preview <config> 200` (5x büyütülmüş) → merkezi hassas seç → `markers-set picks.json` (pinli).
-5. Her YKN'de en az 3-4 pinli fotoğraf hedefle. **Hedefi açıkça göremiyorsan `null` yaz**: tahmini konuma pin
+5. Her YKN'de 6-10, farklı hat ve konumlardan pinli fotoğraf hedefle. **Hedefi açıkça göremiyorsan `null` yaz**: tahmini konuma pin
    koymak bütün dengelemeyi bozar. Belirsiz olanları kullanıcıya Metashape'te işaretlemesi için listele.
 6. İlk turdan sonra kullanıcıdan Metashape'te pinleri gözden geçirmesini iste (yeşil bayraklar), sonra devam et.
 
@@ -59,3 +47,4 @@ Kodlu hedef yoksa markerları görüntüden sen işaretlersin.
 - Metashape 2.1 DEM'i veri çözünürlüğünde kurar; 1 m grid ASC export'ta uygulanır.
 - PART'lar alanın uzun ekseni boyunca eşit uzunlukta, bindirmeli kesilir; kıvrımlı koridorda bazıları boşa düşebilir.
 - Gradual selection tie point siler; MASTER'dan önceki yedek yoksa geri alınamaz.
+- Ground classification'da "Low Points" hedefi script arayüzünde yoktur.

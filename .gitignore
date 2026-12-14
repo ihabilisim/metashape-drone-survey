@@ -17,3 +17,6 @@ logs/
 *.las
 *.laz
 config.json
+
+# Kişisel / projeye özel dosyalar repoya girmez
+ozel/

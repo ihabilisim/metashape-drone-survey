@@ -16,7 +16,7 @@ arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
 
 ## Neler yapar?
 
-- **Kalite elemesi:** Bulanık fotoğrafları (Image Quality < 0.5) silmeden devre dışı bırakır.
+- **Kalite kontrolü:** Image Quality < 0.5 olanları listeler; kendiliğinden silmez.
 - **Dengeleme:** Align Photos, YKN markerları, check point ayrımı, camera optimization.
 - **Güvenli ana kopya:** `MASTER_FINAL_ALIGNMENT` chunk'ı ve ayrı `.psx` yedeği oluşturur.
 - **Büyük alanı parçalama:** Uzun eksen boyunca bindirmeli 4 PART, her birinde High + Mild nokta bulutu.
@@ -38,10 +38,10 @@ arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
 
 | # | Adım | Komut | Kim |
 |---|------|-------|-----|
-| 1 | Fotoğraflar tek chunk'a | yok | Siz |
+| 1 | Fotoğraflar tek chunk'a (*Workflow → Add Folder*) | yok | Siz |
 | 2 | Image Quality | `quality` | Script |
 | 3 | Align Photos | `align` | Script |
-| 4 | YKN markerları | `markers-preview`, `markers-set` | Koordinatlar sizden, işaretleme Claude'dan, kontrol sizden |
+| 4 | YKN markerları | `import-ykn`, `markers-preview`, `markers-set` | Liste sizden, işaretleme ajandan, kontrol sizden |
 | 5 | Check point ayrımı | `checkpoints` | Script |
 | 6 | Camera optimization | `optimize` | Script |
 | 7 | MASTER_FINAL_ALIGNMENT | `save-master` | Script |
@@ -57,7 +57,7 @@ Yardımcı komut: `status` (hangi adımda kaldığınızı gösterir).
 ## Gerekenler
 
 - Lisanslı **Agisoft Metashape Professional** (2.1.3 ile denendi). Bu repo Agisoft yazılımı ya da lisansı içermez.
-- **Claude Code** (önerilen). Marker dışındaki adımlar Claude olmadan komut satırından da çalışır.
+- Terminal komutu çalıştırabilen bir yapay zekâ ajanı (Claude Code ile geliştirildi) **ya da** yalnız komut satırı.
 - YKN koordinat listesi ve check point adları.
 
 ## Kurulum
@@ -74,11 +74,45 @@ Skill'i her klasörde kullanmak isterseniz kişisel skill klasörünüze kopyala
 mkdir -p ~/.claude/skills && cp -R metashape-drone-survey/.claude/skills/metashape-drone-survey ~/.claude/skills/
 ```
 
+## Hangi ajanla çalışır?
+
+Talimatlar [AGENTS.md](AGENTS.md) dosyasındadır. Depoyu klonlayıp ajanınızı bu klasörde açın ve
+"AGENTS.md dosyasını oku, projemi işle" deyin.
+
+| Ajan | Talimatı nasıl görür |
+|------|----------------------|
+| OpenAI Codex, Cursor ve `AGENTS.md` okuyan diğerleri | `AGENTS.md` |
+| Claude Code | `CLAUDE.md` ve `.claude/skills/` |
+| Gemini CLI | `GEMINI.md` |
+| Yalnız sohbet (terminali olmayan ChatGPT, Gemini, Claude) | Dosyayı yapıştırın; komutları siz çalıştırırsınız |
+
+Claude Code dışındaki ajanlarla henüz denenmedi.
+
 ## Kullanım
 
-### Claude Code ile (önerilen)
+### Sizin yapacaklarınız
 
-Projeyi Metashape'te kaydedip **kapatın**, sonra Claude'a yazın:
+1. **Metashape Professional**'ı açın.
+2. **Workflow → Add Folder** tıklayın.
+3. Projeye ekleyeceğiniz fotoğraf klasörünü seçin (örnek düzende `_Sources`).
+4. Projeyi kaydedin ve Metashape'te **kapatın**.
+5. Sonraki işlemleri skill yapar.
+
+Önerilen çalışma klasörü düzeni:
+
+```
+Projem/
+├── _Sources/       # drone fotoğrafları
+├── _Project/       # .psx, config.json, yedekler, raporlar
+├── _References/    # YKN ve check point listeleri
+└── _DataExport/    # teslim dosyaları (DEM_1m.asc buraya yazılır)
+```
+
+YKN listelerinizi `_References` klasörüne koyun; ajan içe aktarır. Tam sıra: [islem-sirasi.md](.claude/skills/metashape-drone-survey/references/islem-sirasi.md).
+
+### Ajanınızla (önerilen)
+
+Ajanınıza yazın:
 
 ```
 /Projeler/yol.psx projesinde fotoğrafları tek chunk'a aldım. Image Quality kontrolü ve Align Photos yap.
@@ -131,23 +165,24 @@ Her komut şu üç durumdan biriyle biter:
 | Ayar | Varsayılan | Açıklama |
 |------|-----------|----------|
 | `project` | zorunlu | `.psx` dosyasının yolu |
-| `quality_threshold` | `0.5` | Bunun altındaki fotoğraflar devre dışı kalır |
+| `markers.ykn_file` | boş | BLh listesi (ad, enlem, boylam, yükseklik) |
 | `markers.check_points` | boş | Check point marker adları |
-| `markers.accuracy_m` | `0.02` | YKN ölçü doğruluğu (m) |
-| `optimize.gradual_selection` | `true` | Zayıf tie point'leri temizler |
-| `optimize.use_camera_reference` | `false` | Yalnız RTK fix ve uyumlu yükseklikte açın |
-| `parts.count` / `parts.overlap_m` | `4` / `50` | PART sayısı ve bindirme (m) |
+| `quality.auto_disable` | `false` | `true` ise eşik altını devre dışı bırakır |
+| `align.keypoint_limit` / `tiepoint_limit` | `80000` / `0` | Generic preselection kapalı |
+| `reference.camera_accuracy_m` | `0.04/0.04/0.06` | RTK fix uçuşlar için |
+| `optimize.use_camera_reference` | `true` | RTK fix değilse kapatın |
+| `optimize.reprojection_error` | `0.5` | Tie point temizlik eşiği (en çok %10 siler) |
+| `parts.count` / `parts.groups` | `4` / boş | PART sayısı; PART başına uçuş grupları |
 | `cloud.downscale` / `cloud.filter` | `2` / `mild` | `2` = High kalite |
-| `target.ykn_file` | boş | Stereo70 + H_MN koordinat listesi |
-| `target.columns` | `nxyz` | n=ad, x=**doğu**, y=**kuzey**, z=yükseklik |
+| `target.ykn_file` | boş | Stereo70 + H_MN listesi (ad, kuzey, doğu, yükseklik) |
 | `dem.resolution` | `1.0` | Çıktı hücre boyu (m) |
-| `export.asc_path` | proje yanında `DEM_1m.asc` | Teslim dosyası |
+| `export.asc_path` | `_DataExport/DEM_1m.asc`, klasör yoksa proje yanında | Teslim dosyası |
 
 Tüm varsayılanlar: [`msd_common.py`](.claude/skills/metashape-drone-survey/scripts/msd_common.py).
 
 ## Koordinat ve yükseklik: en çok hata burada çıkar
 
-- **X/Y sırası:** Romanya listelerinde "X" çoğunlukla **kuzey**, "Y" **doğu**dur. Öyleyse `"columns": "nyxz"` yazın.
+- **X/Y sırası:** Varsayılan sıra ad, **kuzey**, **doğu**, yükseklik (`nyxz`). Listeniz doğu-kuzey ise `"columns": "nxyz"` yazın.
 - **H_MN:** Metashape ile gelen EGM96 geoidi H_MN yerine geçmez. En güvenli yol YKN'lerin Stereo70 + H_MN listesidir.
 - **RTK:** DJI fotoğraflarında `RtkFlag=50` fix demektir; `16` ya da `34` fix değildir.
 
@@ -159,6 +194,7 @@ Ayrıntı: [koordinat.md](.claude/skills/metashape-drone-survey/references/koord
 |---------|-------|
 | Proje salt okunur açıldı / kaydedilemiyor | Projeyi Metashape arayüzünde kaydedip kapatın |
 | `Chunk zaten hizalı` | Yeniden hizalamak için Metashape'te *Reset Camera Alignment* yapın |
+| `Stereo70 listesinde işaretli marker eksik` | Marker adları iki listede aynı olmalı |
 | `Hiç check point yok` | Adları `markers.check_points` içine yazın |
 | Marker "fotoğraf kapsamı dışında" | X/Y sırasını ve marker koordinat sistemini kontrol edin |
 | Dönüşümden sonra hata metrelerce | X/Y sırası, düşey sistem ve yanlış konmuş pinleri kontrol edin |

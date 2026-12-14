@@ -14,7 +14,7 @@ import stage_products  # noqa: E402
 COMMANDS = {
     "status": stage_align.status, "quality": stage_align.quality, "align": stage_align.align,
     "markers-preview": stage_georef.markers_preview, "markers-set": stage_georef.markers_set,
-    "checkpoints": stage_georef.checkpoints, "optimize": stage_georef.optimize, "save-master": stage_georef.save_master,
+    "import-ykn": stage_georef.import_ykn, "checkpoints": stage_georef.checkpoints, "optimize": stage_georef.optimize, "save-master": stage_georef.save_master,
     "parts": stage_products.parts, "cloud": stage_products.cloud, "ground": stage_products.ground,
     "transform": stage_products.transform, "dem": stage_products.dem, "export-asc": stage_products.export_asc,
 }

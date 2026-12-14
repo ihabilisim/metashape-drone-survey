@@ -11,21 +11,25 @@ WGS84 = M.CoordinateSystem("EPSG::4326")
 DEFAULTS = {
     "project": "",
     "chunk": "",
-    "quality_threshold": 0.5,
-    "align": {"downscale": 1, "keypoint_limit": 40000, "tiepoint_limit": 4000},
-    "markers": {"accuracy_m": 0.02, "check_points": [], "allow_no_check_points": False, "crops_per_marker": 6},
-    "optimize": {"use_camera_reference": False, "camera_accuracy_m": 5.0, "gradual_selection": True,
-                 "reconstruction_uncertainty": 15.0, "projection_accuracy": 5.0, "reprojection_error": 0.4,
-                 "fit_b1_b2": False, "fit_k4": False},
-    "parts": {"count": 4, "overlap_m": 50.0, "camera_margin_m": 120.0},
+    "quality": {"threshold": 0.5, "auto_disable": False},
+    "reference": {"camera_accuracy_m": [0.04, 0.04, 0.06], "rotation_accuracy_deg": 1000.0,
+                  "marker_accuracy_m": 0.025, "scalebar_accuracy_m": 0.001, "marker_accuracy_pix": 0.5,
+                  "tiepoint_accuracy_pix": 1.0},
+    "align": {"downscale": 1, "keypoint_limit": 80000, "tiepoint_limit": 0, "generic_preselection": False,
+              "filter_stationary_points": True, "guided_matching": False},
+    "markers": {"ykn_file": "", "columns": "nyxz", "delimiter": "", "epsg": 4326, "check_points": [],
+                "allow_no_check_points": False, "crops_per_marker": 8},
+    "optimize": {"use_camera_reference": True, "gradual_selection": True, "reprojection_error": 0.5,
+                 "max_removed_fraction": 0.1, "fit_b1_b2": False, "fit_k4": False},
+    "parts": {"count": 4, "overlap_m": 50.0, "camera_margin_m": 120.0, "groups": []},
     "cloud": {"downscale": 2, "filter": "mild"},
-    "ground": {"max_angle": 15.0, "max_distance": 1.0, "max_terrain_slope": 45.0, "cell_size": 50.0},
-    "target": {"epsg": 3844, "ykn_file": "", "columns": "nxyz", "delimiter": ",", "skip_rows": 1,
+    "ground": {"max_angle": 30.0, "max_distance": 0.5, "max_terrain_slope": 90.0, "cell_size": 20.0,
+               "erosion_radius": 0.5},
+    "target": {"epsg": 3844, "ykn_file": "", "columns": "nyxz", "delimiter": "",
                "ykn_already_target": False, "geoid_file": "", "geoid_crs": ""},
     "dem": {"resolution": 1.0},
     "export": {"asc_path": "", "nodata": -9999},
 }
-
 
 class Stop(Exception):
     """Kullanıcının müdahalesi gereken, beklenen bir durma."""
@@ -167,3 +171,45 @@ def sample_tie_points(chunk, limit=40000):
             c = pts[i].coord
             out.append(M.Vector([c.x / c.w, c.y / c.w, c.z / c.w]))
     return out
+
+
+def read_points(path, columns, delimiter):
+    """YKN listesi: {ad: Vector(x, y, z)}. Ayırıcı boşsa sekme/virgül/noktalı virgül/boşluk sezilir.
+    Sayı içermeyen satırlar (başlık, boş) atlanır."""
+    path = os.path.expanduser(path)
+    if not os.path.isfile(path):
+        raise Stop("YKN dosyası bulunamadı: %s" % path)
+    rows, skipped = {}, []
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            sep = delimiter or next((c for c in ("\t", ";", ",") if c in line), None)
+            v = [x.strip() for x in line.split(sep)]
+            d = {k: v[i] for i, k in enumerate(columns) if i < len(v)}
+            try:
+                point = M.Vector([float(d["x"]), float(d["y"]), float(d["z"])])
+                name = d["n"]
+            except (KeyError, ValueError):
+                skipped.append(line)
+                continue
+            if name in rows:
+                raise Stop("YKN dosyasında aynı ad iki kez: %s" % name)
+            rows[name] = point
+    if not rows:
+        raise Stop("YKN dosyasından nokta okunamadı; columns/delimiter ayarını kontrol edin: %s" % path)
+    if skipped:
+        say("okunmayan satır:", len(skipped), skipped[:3])
+    return rows
+
+
+def apply_reference_settings(chunk, ref):
+    """Reference Settings penceresindeki değerler."""
+    acc = ref["marker_accuracy_m"]
+    chunk.camera_location_accuracy = M.Vector(ref["camera_accuracy_m"])
+    chunk.camera_rotation_accuracy = M.Vector([ref["rotation_accuracy_deg"]] * 3)
+    chunk.marker_location_accuracy = M.Vector([acc, acc, acc])
+    chunk.marker_projection_accuracy = ref["marker_accuracy_pix"]
+    chunk.scalebar_accuracy = ref["scalebar_accuracy_m"]
+    chunk.tiepoint_accuracy = ref["tiepoint_accuracy_pix"]

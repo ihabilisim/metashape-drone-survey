@@ -17,6 +17,9 @@ Telif hakkı (c) 2026 İbrahim Halil ACIOĞLU. Tüm hakları saklıdır; yalnız
       eklentiye, ürüne ya da hizmete (web hizmeti ve SaaS dahil) katmak; o uygulama ücretsiz olsa da.
    c) Telif satırını ve bu lisansı kaldırmak ya da Yazılımı kendi eseriniz gibi göstermek.
 
+   Açıklama: Yazılımı kendi işinizde kullanmak için bir yapay zekâ ajanına ya da kodlama aracına
+   okutmak ve çalıştırtmak 2(b) kapsamındaki yasağa girmez.
+
 3. SONA ERME
    Bu koşullara uyulmazsa verilen izinler sona erer.
 
@@ -41,6 +44,9 @@ Without written permission you may not: sell, rent, sublicense or offer the Soft
 derivative as part of a paid package; incorporate the Software, its code, its skill instructions or
 an adaptation of them into another application, plugin, product or service (including web
 services and SaaS), even a free one; remove this notice or present the Software as your own.
+
+Having an AI agent or coding tool read and run the Software for your own work is not
+"incorporating" it in the sense above.
 
 Permissions end if these terms are breached. The Software is provided "as is", without warranty
 of any kind. Verifying survey results is the user's responsibility. To the extent permitted by
