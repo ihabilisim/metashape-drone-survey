@@ -1,0 +1,230 @@
+# metashape-drone-survey
+
+![Lisans: kullanım serbest, satış yasak](https://img.shields.io/badge/Lisans-kullan%C4%B1m%20serbest%2C%20sat%C4%B1%C5%9F%20yasak-green)
+![Metashape Pro 2.1.3](https://img.shields.io/badge/Metashape%20Pro-2.1.3-blue)
+![macOS](https://img.shields.io/badge/Denendi-macOS%20Apple%20Silicon-lightgrey)
+![Durum: deneysel](https://img.shields.io/badge/Durum-deneysel-orange)
+
+> **Drone fotoğraflarından 1 m Arc/Info ASCII Grid'e: Agisoft Metashape iş akışını Claude Code ile adım adım yürütün.**
+
+Fotoğrafları tek chunk'a alıp YKN koordinatlarını yüklersiniz; hizalama, dengeleme, nokta bulutu, zemin
+sınıflandırma, koordinat dönüşümü ve DEM adımlarını scriptler yapar. Scriptler Metashape'in kendi Python'unda,
+arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
+
+> ⚠️ **Deneysel sürüm.** Doğruluğu gerçek bir haritalama uçuşuyla henüz kanıtlanmadı.
+> Teslim etmeden önce [Doğrulama durumu](#doğrulama-durumu) bölümünü okuyun.
+
+## Neler yapar?
+
+- **Kalite elemesi:** Bulanık fotoğrafları (Image Quality < 0.5) silmeden devre dışı bırakır.
+- **Dengeleme:** Align Photos, YKN markerları, check point ayrımı, camera optimization.
+- **Güvenli ana kopya:** `MASTER_FINAL_ALIGNMENT` chunk'ı ve ayrı `.psx` yedeği oluşturur.
+- **Büyük alanı parçalama:** Uzun eksen boyunca bindirmeli 4 PART, her birinde High + Mild nokta bulutu.
+- **Romanya koordinatları:** Stereo70 (EPSG:3844) + Marea Neagră 1975 (H_MN).
+- **Teslim dosyası:** Zemin noktalarından DEM, PART'ları birleştirip tek `.asc` + `.prj`.
+- **Kontrol raporları:** Kontrol ve check point RMSE'si, PART bindirme farkı.
+
+## İş akışı
+
+```
+ SİZ                              SCRIPTLER
+ ───────────────────────          ──────────────────────────────────────────
+ Fotoğrafları yükle        ──►    quality ─► align
+ YKN koordinatlarını yükle ──►    markers-preview / markers-set ─► checkpoints
+                                  optimize ─► save-master
+                                  parts ─► cloud ─► ground
+ H_MN koordinat listesi    ──►    transform ─► dem ─► export-asc ─► DEM_1m.asc
+```
+
+| # | Adım | Komut | Kim |
+|---|------|-------|-----|
+| 1 | Fotoğraflar tek chunk'a | yok | Siz |
+| 2 | Image Quality | `quality` | Script |
+| 3 | Align Photos | `align` | Script |
+| 4 | YKN markerları | `markers-preview`, `markers-set` | Koordinatlar sizden, işaretleme Claude'dan, kontrol sizden |
+| 5 | Check point ayrımı | `checkpoints` | Script |
+| 6 | Camera optimization | `optimize` | Script |
+| 7 | MASTER_FINAL_ALIGNMENT | `save-master` | Script |
+| 8 | PART'lara bölme | `parts` | Script |
+| 9 | Nokta bulutu | `cloud` | Script |
+| 10 | Ground classification | `ground` | Script |
+| 11–12 | Stereo70 + H_MN, Update Transform | `transform` | Script |
+| 13 | DEM | `dem` | Script |
+| 14–16 | DEM birleştirme ve 1 m ASC | `export-asc` | Script |
+
+Yardımcı komut: `status` (hangi adımda kaldığınızı gösterir).
+
+## Gerekenler
+
+- Lisanslı **Agisoft Metashape Professional** (2.1.3 ile denendi). Bu repo Agisoft yazılımı ya da lisansı içermez.
+- **Claude Code** (önerilen). Marker dışındaki adımlar Claude olmadan komut satırından da çalışır.
+- YKN koordinat listesi ve check point adları.
+
+## Kurulum
+
+```bash
+git clone https://github.com/ihabilisim/metashape-drone-survey.git
+```
+
+Claude Code'u klonladığınız klasörde açın; skill kendiliğinden görünür.
+
+Skill'i her klasörde kullanmak isterseniz kişisel skill klasörünüze kopyalayın:
+
+```bash
+mkdir -p ~/.claude/skills && cp -R metashape-drone-survey/.claude/skills/metashape-drone-survey ~/.claude/skills/
+```
+
+## Kullanım
+
+### Claude Code ile (önerilen)
+
+Projeyi Metashape'te kaydedip **kapatın**, sonra Claude'a yazın:
+
+```
+/Projeler/yol.psx projesinde fotoğrafları tek chunk'a aldım. Image Quality kontrolü ve Align Photos yap.
+```
+
+```
+YKN koordinatlarını yükledim. Check point'ler CP1 ve CP2. Markerları işaretleyip dengelemeyi yap.
+```
+
+```
+MASTER hazır. 4 PART'a böl, nokta bulutu ve zemin sınıflandırmasını yap.
+/Projeler/ykn_stereo70_hmn.csv listesiyle H_MN'e geçip 1 m ASC üret.
+```
+
+### Komut satırından
+
+[`config.example.json`](.claude/skills/metashape-drone-survey/assets/config.example.json) dosyasını projenizin
+yanına `config.json` adıyla kopyalayıp doldurun. Repo klasöründen:
+
+```bash
+.claude/skills/metashape-drone-survey/scripts/msdrone.sh status /Projeler/config.json
+```
+
+`status` yerine yukarıdaki tablodaki komutları sırayla yazın. Metashape farklı bir yerdeyse `METASHAPE_BIN`
+ortam değişkeniyle yolunu verin.
+
+<details>
+<summary>Windows (denenmedi)</summary>
+
+`msdrone.sh` yerine Python scriptini doğrudan çağırın:
+
+```
+"C:\Program Files\Agisoft\Metashape Pro\metashape.exe" -r .claude\skills\metashape-drone-survey\scripts\msdrone.py status C:\Projeler\config.json
+```
+
+</details>
+
+Her komut şu üç durumdan biriyle biter:
+
+| Çıktı | Anlamı |
+|-------|--------|
+| `[MSD] OK` | Adım tamamlandı |
+| `[MSD] STOP` | Sizin bir şey yapmanız gerekiyor; nedeni yazar |
+| `[MSD] ERROR` | Beklenmeyen hata; ayrıntı log dosyasında |
+
+## Ayarlar
+
+`config.json` içinde yalnız değiştirmek istediklerinizi yazmanız yeterlidir.
+
+| Ayar | Varsayılan | Açıklama |
+|------|-----------|----------|
+| `project` | zorunlu | `.psx` dosyasının yolu |
+| `quality_threshold` | `0.5` | Bunun altındaki fotoğraflar devre dışı kalır |
+| `markers.check_points` | boş | Check point marker adları |
+| `markers.accuracy_m` | `0.02` | YKN ölçü doğruluğu (m) |
+| `optimize.gradual_selection` | `true` | Zayıf tie point'leri temizler |
+| `optimize.use_camera_reference` | `false` | Yalnız RTK fix ve uyumlu yükseklikte açın |
+| `parts.count` / `parts.overlap_m` | `4` / `50` | PART sayısı ve bindirme (m) |
+| `cloud.downscale` / `cloud.filter` | `2` / `mild` | `2` = High kalite |
+| `target.ykn_file` | boş | Stereo70 + H_MN koordinat listesi |
+| `target.columns` | `nxyz` | n=ad, x=**doğu**, y=**kuzey**, z=yükseklik |
+| `dem.resolution` | `1.0` | Çıktı hücre boyu (m) |
+| `export.asc_path` | proje yanında `DEM_1m.asc` | Teslim dosyası |
+
+Tüm varsayılanlar: [`msd_common.py`](.claude/skills/metashape-drone-survey/scripts/msd_common.py).
+
+## Koordinat ve yükseklik: en çok hata burada çıkar
+
+- **X/Y sırası:** Romanya listelerinde "X" çoğunlukla **kuzey**, "Y" **doğu**dur. Öyleyse `"columns": "nyxz"` yazın.
+- **H_MN:** Metashape ile gelen EGM96 geoidi H_MN yerine geçmez. En güvenli yol YKN'lerin Stereo70 + H_MN listesidir.
+- **RTK:** DJI fotoğraflarında `RtkFlag=50` fix demektir; `16` ya da `34` fix değildir.
+
+Ayrıntı: [koordinat.md](.claude/skills/metashape-drone-survey/references/koordinat.md).
+
+## Sorun giderme
+
+| Belirti | Çözüm |
+|---------|-------|
+| Proje salt okunur açıldı / kaydedilemiyor | Projeyi Metashape arayüzünde kaydedip kapatın |
+| `Chunk zaten hizalı` | Yeniden hizalamak için Metashape'te *Reset Camera Alignment* yapın |
+| `Hiç check point yok` | Adları `markers.check_points` içine yazın |
+| Marker "fotoğraf kapsamı dışında" | X/Y sırasını ve marker koordinat sistemini kontrol edin |
+| Dönüşümden sonra hata metrelerce | X/Y sırası, düşey sistem ve yanlış konmuş pinleri kontrol edin |
+| Optimizasyon kamera hizalamasını düşürdü | `optimize.gradual_selection: false` ile çalıştırın |
+| PART için 3'ten az kamera | `parts.count` değerini azaltın; eğik fotoğraflar kapsamı bozar |
+| PART bindirme farkı yüksek | Teslim etmeyin; uçuş geometrisini ve zemin sınıfını inceleyin |
+
+## Doğrulama durumu
+
+| Konu | Durum |
+|------|-------|
+| Metashape 2.1.3, macOS Apple Silicon | ✅ `quality`'den `export-asc`'ye kadar çalıştı |
+| Deneme verisi | ⚠️ 24 fotoğraf, haritalama uçuşu değil, **sahte** YKN'ler |
+| Ölçü doğruluğu | ❌ Kanıtlanmadı |
+| 4 PART bölme | ❌ Deneme verisinde yalnız 2 PART tamamlandı |
+| Gerçek YKN hedefi işaretleme | ❌ Denenmedi |
+| Geoid grid ile dönüşüm | ❌ Denenmedi |
+| Büyük veri setleri, Windows, Linux | ❌ Denenmedi |
+
+Sonuçları kullanmadan önce check point hatalarını kendiniz kontrol edin. Gerçek veriyle deneyenlerin
+[geri bildirimi](https://github.com/ihabilisim/metashape-drone-survey/issues) çok değerli.
+
+## Sık sorulanlar
+
+**Verilerim bir yere gönderiliyor mu?**
+Scriptler yerelde çalışır ve ağ bağlantısı kurmaz. Claude Code kullanırsanız komut çıktıları (koordinatlar dahil)
+ve marker işaretlemek için açtığı fotoğraf kırpımları Claude'a iletilir. Gizlilik şartı olan işlerde buna dikkat edin.
+
+**Projem bozulur mu?**
+Scriptler projeyi kaydeder ve değiştirir; gradual selection tie point siler. Başlamadan önce `.psx` ve `.files`
+klasörünü yedekleyin.
+
+**Romanya dışında kullanabilir miyim?**
+`target.epsg` değiştirilebilir, ancak yalnız Romanya sistemi düşünülerek yazıldı.
+
+## Dosya yapısı
+
+```
+.claude/skills/metashape-drone-survey/
+├── SKILL.md                  # Claude'un izlediği adımlar
+├── scripts/
+│   ├── msdrone.sh            # komut satırı girişi (macOS)
+│   ├── msdrone.py            # komut yönlendirici
+│   ├── msd_common.py         # ayarlar, RMSE, ortak işlevler
+│   ├── stage_align.py        # status, quality, align
+│   ├── stage_georef.py       # marker, check point, optimize, master
+│   └── stage_products.py     # PART, nokta bulutu, zemin, dönüşüm, DEM, ASC
+├── assets/config.example.json
+└── references/koordinat.md
+```
+
+## Teşekkür
+
+Başlangıçta [jenkinsm13/metashape-mcp](https://github.com/jenkinsm13/metashape-mcp) projesi incelendi. O proje
+Metashape 2.3+ gerektirdiği için burada ayrı scriptler yazıldı; bu repo ondan kod içermez.
+
+## Lisans
+
+Bireysel ve ticari kullanım ücretsizdir. Ayrıntı ve bağlayıcı metin: [LICENSE](LICENSE).
+
+| ✅ Serbest | ❌ Yazılı izin gerektirir |
+|-----------|--------------------------|
+| Kendi ölçü işlerinizde kullanmak, ücretli işler dahil | Satmak, kiralamak, ücretli pakete koymak |
+| Ürettiğiniz DEM, harita ve raporları satmak | Kodu ya da skill'i başka bir uygulama, ürün ya da hizmete katmak |
+| Kendi kullanımınız için değiştirmek | Telif satırını kaldırmak, kendi eseriniz gibi göstermek |
+| Lisansıyla birlikte ücretsiz paylaşmak | |
+
+Bu bir açık kaynak lisansı değildir; garanti verilmez.
+Agisoft ve Metashape, Agisoft LLC'nin markalarıdır; bu proje Agisoft ile bağlantılı değildir.

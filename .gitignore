@@ -1,0 +1,19 @@
+.DS_Store
+__pycache__/
+*.pyc
+.claude/settings.local.json
+
+# Saha verisi ve çıktılar repoya girmez
+*.psx
+*.files/
+*_msdrone/
+logs/
+*.jpg
+*.JPG
+*.tif
+*.asc
+*.prj
+*.csv
+*.las
+*.laz
+config.json

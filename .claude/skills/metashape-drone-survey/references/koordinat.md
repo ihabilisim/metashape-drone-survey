@@ -1,0 +1,19 @@
+# Koordinat ve yükseklik (transform adımından önce oku)
+
+Hedef: Stereo70 (EPSG:3844) + Marea Neagră 1975 (H_MN). Kamera GPS'i WGS84 elipsoidal yüksekliktir;
+Romanya'da H_MN ile arası onlarca metredir. Metashape yalnız EGM96 ile gelir; H_MN yerine geçmez.
+
+## H_MN kaynağı: üç yoldan biri
+| Durum | Ayar | transform ne yapar |
+|---|---|---|
+| Aynı YKN'lerin Stereo70+H_MN listesi var (hizalama başka sistemde yapıldı) | `target.ykn_file` | Referansları listeyle değiştirir, CRS'i 3844 yapar, Update Transform |
+| YKN'ler baştan Stereo70+H_MN yüklendi | `target.ykn_already_target: true` | CRS'i 3844 yapar, Update Transform |
+| Yalnız elipsoidal koordinat + kuasigeoid grid var | `target.geoid_file`, `target.geoid_crs` | Dönüştürür; yükseklik farkı 20-60 m değilse durur. **Bu yol gerçek grid dosyasıyla henüz denenmedi**; sonucu bilinen bir noktayla doğrulat. |
+
+## YKN dosyası
+`columns` Metashape sırasıdır: n=ad, x=DOĞU, y=KUZEY, z=yükseklik. Romanya listelerinde "X" çoğu zaman
+KUZEY, "Y" DOĞU'dur; öyleyse `"columns": "nyxz"`. Yanlış sıra: preview "kapsam dışında" der ya da hata metrelerce çıkar.
+
+## Kamera referansı
+Optimizasyonda ve transform'da kamera GPS'i varsayılan olarak kapatılır (düşey sistem farkı, RTK fix
+belirsizliği). Yalnız RTK fix (DJI RtkFlag=50) ve YKN'ler de elipsoidal ise `optimize.use_camera_reference: true`.

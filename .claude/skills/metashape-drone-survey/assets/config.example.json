@@ -1,0 +1,9 @@
+{
+  "project": "/Volumes/DATA/.../proje.psx",
+  "markers": {"accuracy_m": 0.02, "check_points": ["CP1", "CP2"]},
+  "parts": {"count": 4, "overlap_m": 50},
+  "cloud": {"downscale": 2, "filter": "mild"},
+  "target": {"epsg": 3844, "ykn_file": "/Volumes/DATA/.../ykn_stereo70_hmn.csv", "columns": "nxyz", "delimiter": ",", "skip_rows": 1},
+  "dem": {"resolution": 1.0},
+  "export": {"asc_path": "/Volumes/DATA/.../DEM_1m.asc", "nodata": -9999}
+}

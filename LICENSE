@@ -1,0 +1,47 @@
+metashape-drone-survey Kullanım Lisansı, sürüm 1.0
+Telif hakkı (c) 2026 ihabilisim. Tüm hakları saklıdır; yalnız aşağıdaki izinler verilmiştir.
+
+"Yazılım": bu depodaki skill, script, ayar dosyası ve belgelerin tamamı ya da bir bölümü.
+
+1. İZİN VERİLENLER (ücretsiz)
+   a) Bireyler ve kurumlar Yazılımı kendi işlerinde kullanabilir. Ticari kullanım serbesttir:
+      ücretli ölçüm ve haritalama işlerinde kullanılabilir, Yazılımla üretilen DEM, harita,
+      rapor ve diğer çıktılar satılabilir.
+   b) Kendi kullanımınız için Yazılımı değiştirebilirsiniz.
+   c) Yazılımın kopyasını, bu lisansla birlikte ve hiçbir bedel almadan başkasına verebilirsiniz.
+
+2. YASAKLAR (telif sahibinin yazılı izni olmadan)
+   a) Yazılımı ya da ondan türetilen bir sürümü satmak, kiralamak, alt lisans vermek ya da
+      ücretli bir paketin parçası olarak sunmak.
+   b) Yazılımı, kodunu, skill talimatlarını ya da bunların uyarlamasını başka bir uygulamaya,
+      eklentiye, ürüne ya da hizmete (web hizmeti ve SaaS dahil) katmak; o uygulama ücretsiz olsa da.
+   c) Telif satırını ve bu lisansı kaldırmak ya da Yazılımı kendi eseriniz gibi göstermek.
+
+3. SONA ERME
+   Bu koşullara uyulmazsa verilen izinler sona erer.
+
+4. GARANTİ VE SORUMLULUK
+   Yazılım "olduğu gibi" verilir; doğruluk ve belirli bir amaca uygunluk dahil hiçbir garanti yoktur.
+   Ölçü sonuçlarını doğrulamak kullanıcının sorumluluğundadır. Yasaların izin verdiği ölçüde telif
+   sahibi, Yazılımın kullanımından doğan zararlardan sorumlu değildir.
+
+İzin talepleri: https://github.com/ihabilisim/metashape-drone-survey/issues
+
+------------------------------------------------------------------------------
+English translation (the Turkish text above prevails)
+
+metashape-drone-survey License 1.0. Copyright (c) 2026 ihabilisim. All rights reserved
+except as granted here.
+
+You may, free of charge: use the Software in your own work, including commercial surveying work,
+and sell the outputs you produce with it; modify it for your own use; give copies to others with
+this license and without any fee.
+
+Without written permission you may not: sell, rent, sublicense or offer the Software or a
+derivative as part of a paid package; incorporate the Software, its code, its skill instructions or
+an adaptation of them into another application, plugin, product or service (including web
+services and SaaS), even a free one; remove this notice or present the Software as your own.
+
+Permissions end if these terms are breached. The Software is provided "as is", without warranty
+of any kind. Verifying survey results is the user's responsibility. To the extent permitted by
+law, the copyright holder is not liable for damages arising from use of the Software.
