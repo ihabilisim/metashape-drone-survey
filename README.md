@@ -1,6 +1,13 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/iha-logo-dark.webp">
+    <img src="assets/logo/iha-logo.webp" alt="İHA" width="280">
+  </picture>
+</p>
+
 # metashape-drone-survey
 
-**Türkçe** | [English](README.en.md)
+**Türkçe** | [English](README.en.md) | [Română](README.ro.md) | [Deutsch](README.de.md) | [العربية](README.ar.md)
 
 ![Lisans: kullanım serbest, satış yasak](https://img.shields.io/badge/Lisans-kullan%C4%B1m%20serbest%2C%20sat%C4%B1%C5%9F%20yasak-green)
 ![Metashape Pro 2.1.3](https://img.shields.io/badge/Metashape%20Pro-2.1.3-blue)
