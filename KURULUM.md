@@ -1,6 +1,6 @@
 # Kurulum (ajan için)
 
-Kullanıcı bu deponun adresini verip **"Kur"** dediğinde bu adımları sırayla uygula. Kullanıcının dilinde konuş.
+Kullanıcı bu deponun adresini verip **"Kur"** (ya da "Install") dediğinde bu adımları sırayla uygula. Kullanıcının dilinde konuş.
 Adres: kullanıcının verdiği adres (asıl depo: `https://github.com/ihabilisim/metashape-drone-survey.git`).
 Bu dosyayı okumak için ayrı bir deneme klonu açma; depoyu doğrudan 2. adımdaki klasöre indir.
 
@@ -49,6 +49,8 @@ Sonra kullanıcıya **yeni bir oturum açmasını** söyle ve ilk talimatı kopy
 ```
 Yeni Projeye Başla
 ```
+
+Türkçe konuşmayan kullanıcıya `Start New Project` yazmasını söyle.
 
 Claude Code skill'i kurduysan yeni oturum herhangi bir klasörde açılabilir. Diğer ajanlarda yeni oturum kurulum
 klasöründe açılmalıdır (kullanıcıya klasör yolunu yaz).

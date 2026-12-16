@@ -8,7 +8,7 @@ olursan ol (Claude Code, OpenAI Codex, Gemini CLI, Cursor, Copilot ya da başka 
 Kullanıcı deponun adresini verip "Kur" derse [KURULUM.md](KURULUM.md) adımlarını izle.
 
 ## Yeni proje
-Kullanıcı "Yeni Projeye Başla" derse ya da yeni bir drone projesine başlıyorsa [proje-baslangic.md](.claude/skills/metashape-drone-survey/references/proje-baslangic.md)
+Kullanıcı "Yeni Projeye Başla" ya da "Start New Project" derse ya da yeni bir drone projesine başlıyorsa [proje-baslangic.md](.claude/skills/metashape-drone-survey/references/proje-baslangic.md)
 adımlarını izle; ilk işin proje klasörünü sormak.
 
 ## Önce oku

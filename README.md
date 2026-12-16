@@ -1,13 +1,15 @@
 # metashape-drone-survey
 
+**Türkçe** | [English](README.en.md)
+
 ![Lisans: kullanım serbest, satış yasak](https://img.shields.io/badge/Lisans-kullan%C4%B1m%20serbest%2C%20sat%C4%B1%C5%9F%20yasak-green)
 ![Metashape Pro 2.1.3](https://img.shields.io/badge/Metashape%20Pro-2.1.3-blue)
 ![macOS](https://img.shields.io/badge/Denendi-macOS%20Apple%20Silicon-lightgrey)
 ![Durum: deneysel](https://img.shields.io/badge/Durum-deneysel-orange)
 
-> **Drone fotoğraflarından 1 m Arc/Info ASCII Grid'e: Agisoft Metashape iş akışını Claude Code ile adım adım yürütün.**
+> **Drone fotoğraflarından 1 m Arc/Info ASCII Grid'e: Agisoft Metashape iş akışını yapay zekâ ajanınızla adım adım yürütün.**
 
-Fotoğrafları tek chunk'a alıp YKN koordinatlarını yüklersiniz; hizalama, dengeleme, nokta bulutu, zemin
+Fotoğrafları tek chunk'a alıp YKN listelerini verirsiniz; hizalama, dengeleme, nokta bulutu, zemin
 sınıflandırma, koordinat dönüşümü ve DEM adımlarını scriptler yapar. Scriptler Metashape'in kendi Python'unda,
 arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
 
@@ -64,32 +66,49 @@ Yardımcı komut: `status` (hangi adımda kaldığınızı gösterir).
 
 ## Kurulum
 
-Terminal komutu çalıştırabilen ajanınıza şunu yazın:
+Terminal komutu çalıştırabilen ajanınıza (Claude Code, Codex, Gemini CLI, Cursor…) şunu yazın:
 
 ```
 https://github.com/ihabilisim/metashape-drone-survey.git
 Kur
 ```
 
-Ajan [KURULUM.md](KURULUM.md) adımlarını izler: depoyu indirir, işletim sisteminize göre Metashape'i bulur ve
-yolunu size onaylatır. Elle kurmak isterseniz:
+Ajan [KURULUM.md](KURULUM.md) adımlarını izler:
+
+1. Git kurulu mu, bakar.
+2. Depoyu ev klasörünüze indirir.
+3. İşletim sisteminize göre Metashape'i bulur ve yolunu size onaylatır
+   (örnek: `/Applications/MetashapePro.app` ya da `C:\Program Files\Agisoft\Metashape Pro\metashape.exe`).
+4. Claude Code kullanıyorsanız skill'i `~/.claude/skills` altına kurar.
+
+**Güncelleme:** aynı mesajı yeniden yazın; ajan depoyu günceller ve skill kopyasını yeniler.
+
+<details>
+<summary>Elle kurulum</summary>
+
+macOS / Linux:
 
 ```bash
-git clone https://github.com/ihabilisim/metashape-drone-survey.git
+git clone https://github.com/ihabilisim/metashape-drone-survey.git ~/metashape-drone-survey
 ```
-
-Claude Code'u klonladığınız klasörde açın; skill kendiliğinden görünür.
-
-Skill'i her klasörde kullanmak isterseniz kişisel skill klasörünüze kopyalayın:
 
 ```bash
-mkdir -p ~/.claude/skills && cp -R metashape-drone-survey/.claude/skills/metashape-drone-survey ~/.claude/skills/
+~/metashape-drone-survey/.claude/skills/metashape-drone-survey/scripts/setup.sh --claude
 ```
+
+Windows (denenmedi):
+
+```
+git clone https://github.com/ihabilisim/metashape-drone-survey.git %USERPROFILE%\metashape-drone-survey
+powershell -ExecutionPolicy Bypass -File %USERPROFILE%\metashape-drone-survey\.claude\skills\metashape-drone-survey\scripts\setup.ps1 -Claude
+```
+
+`--claude` / `-Claude` yalnız Claude Code içindir. Metashape bulunamazsa `--set "<yol>"` (Windows: `-Set "<yol>"`) verin.
+</details>
 
 ## Hangi ajanla çalışır?
 
-Talimatlar [AGENTS.md](AGENTS.md) dosyasındadır. Depoyu klonlayıp ajanınızı bu klasörde açın ve
-"AGENTS.md dosyasını oku, projemi işle" deyin.
+Talimatlar [AGENTS.md](AGENTS.md) dosyasındadır. Claude Code dışındaki ajanlarda oturumu indirilen klasörde açın.
 
 | Ajan | Talimatı nasıl görür |
 |------|----------------------|
@@ -130,6 +149,13 @@ Claude Code dışındaki ajanlarda oturumu depoyu indirdiğiniz klasörde açın
    `_Project/01_RAW_IMPORT.psx` olarak kaydedip **uygulamayı kapatırsınız**.
 5. Gerisini ajan [işlem sırasına](.claude/skills/metashape-drone-survey/references/islem-sirasi.md) göre yürütür.
 
+Akış sırasında ajan size şunları sorar ya da gösterir:
+
+- **Check point adları:** hangi YKN'ler bağımsız denetim için ayrılacak.
+- **Sınır dosyası:** "Yüklemek ister misiniz?" (kamulaştırma ya da başka alan; DXF, ya da dönüştürücü varsa DWG).
+  Temizlik check point hatasını kötüleştirirse hiçbir şey silinmez.
+- **Hatalı YKN:** pinleri kendisi denetler; çözemediği olursa "şu YKN'nin görsellerini sen incele" der.
+
 ### Komut satırından
 
 [`config.example.json`](.claude/skills/metashape-drone-survey/assets/config.example.json) dosyasını projenizin
@@ -139,8 +165,8 @@ yanına `config.json` adıyla kopyalayıp doldurun. Repo klasöründen:
 .claude/skills/metashape-drone-survey/scripts/msdrone.sh status /Projeler/config.json
 ```
 
-`status` yerine yukarıdaki tablodaki komutları sırayla yazın. Metashape farklı bir yerdeyse `METASHAPE_BIN`
-ortam değişkeniyle yolunu verin.
+`status` yerine yukarıdaki tablodaki komutları sırayla yazın. Metashape yolu `setup.sh` ile kaydedilir;
+`METASHAPE_BIN` ortam değişkeni de kullanılabilir.
 
 <details>
 <summary>Windows (denenmedi)</summary>
@@ -168,6 +194,7 @@ Her komut şu üç durumdan biriyle biter:
 | `project` | zorunlu | `.psx` dosyasının yolu |
 | `markers.ykn_file` | boş | BLh listesi (ad, enlem, boylam, yükseklik) |
 | `markers.check_points` | boş | Check point marker adları |
+| `boundary.file` / `boundary.buffer_m` | boş / `100` | Sınır dosyası ve tampon (m) |
 | `quality.auto_disable` | `false` | `true` ise eşik altını devre dışı bırakır |
 | `align.keypoint_limit` / `tiepoint_limit` | `80000` / `0` | Generic preselection kapalı |
 | `reference.camera_accuracy_m` | `0.04/0.04/0.06` | RTK fix uçuşlar için |
@@ -212,7 +239,10 @@ Ayrıntı: [koordinat.md](.claude/skills/metashape-drone-survey/references/koord
 | Deneme verisi | ⚠️ 24 fotoğraf, haritalama uçuşu değil, **sahte** YKN'ler |
 | Ölçü doğruluğu | ❌ Kanıtlanmadı |
 | 4 PART bölme | ❌ Deneme verisinde yalnız 2 PART tamamlandı |
-| Gerçek YKN hedefi işaretleme | ❌ Denenmedi |
+| Kurulum ("Kur"), macOS | ✅ Yerel depo kopyasıyla denendi |
+| Sınır temizliği | ⚠️ DXF ile deneme verisinde çalıştı; DWG okuma denenmedi |
+| Hatalı YKN incelemesi | ⚠️ Deneme verisinde bilerek bozulan pini yakaladı |
+| Gerçek YKN hedefi işaretleme | ⚠️ İlk gerçek projede kullanılıyor; doğruluk sonucu henüz paylaşılmadı |
 | Geoid grid ile dönüşüm | ❌ Denenmedi |
 | Büyük veri setleri, Windows, Linux | ❌ Denenmedi |
 
@@ -230,25 +260,27 @@ Scriptler projeyi kaydeder ve değiştirir; gradual selection tie point siler. B
 klasörünü yedekleyin.
 
 **Romanya dışında kullanabilir miyim?**
-`target.epsg` değiştirilebilir, ancak yalnız Romanya sistemi düşünülerek yazıldı.
+Varsayılanlar Romanya'ya göredir. `target.epsg`, `boundary.epsg` ve `columns` ayarlarını kendi sisteminize göre
+değiştirebilirsiniz; başka sistemlerle denenmedi.
 
 ## Dosya yapısı
 
 ```
+KURULUM.md                    # "Kur" adımları
+AGENTS.md                     # her ajan için talimat
 .claude/skills/metashape-drone-survey/
-├── SKILL.md                  # Claude'un izlediği adımlar
+├── SKILL.md                  # ajanın izlediği adımlar
 ├── scripts/
-│   ├── msdrone.sh            # komut satırı girişi (macOS)
+│   ├── setup.sh / setup.ps1  # Metashape yolunu bulma
+│   ├── msdrone.sh / .ps1     # çalıştırıcı (macOS-Linux / Windows)
 │   ├── msdrone.py            # komut yönlendirici
 │   ├── msd_common.py         # ayarlar, RMSE, ortak işlevler
 │   ├── stage_align.py        # status, quality, align
 │   ├── stage_georef.py       # marker, check point, sınır temizliği, optimize, inceleme, master
 │   ├── boundary.py           # DXF/DWG sınır okuma
-│   ├── setup.sh / setup.ps1  # Metashape yolunu bulma
-│   ├── msdrone.ps1           # Windows çalıştırıcısı
 │   └── stage_products.py     # PART, nokta bulutu, zemin, dönüşüm, DEM, ASC
 ├── assets/config.example.json
-└── references/koordinat.md
+└── references/               # proje-baslangic, islem-sirasi, koordinat
 ```
 
 ## Teşekkür
