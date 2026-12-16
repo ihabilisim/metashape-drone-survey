@@ -31,7 +31,7 @@ arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
  ───────────────────────          ──────────────────────────────────────────
  Fotoğrafları yükle        ──►    quality ─► align
  YKN koordinatlarını yükle ──►    markers-preview / markers-set ─► checkpoints
-                                  optimize ─► save-master
+                                  optimize ─► review ─► save-master
                                   parts ─► cloud ─► ground
  H_MN koordinat listesi    ──►    transform ─► dem ─► export-asc ─► DEM_1m.asc
 ```
@@ -43,7 +43,9 @@ arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
 | 3 | Align Photos | `align` | Script |
 | 4 | YKN markerları | `import-ykn`, `markers-preview`, `markers-set` | Liste sizden, işaretleme ajandan, kontrol sizden |
 | 5 | Check point ayrımı | `checkpoints` | Script |
+| 5b | Sınır dışı tie point temizliği (isteğe bağlı, DXF/DWG) | `boundary-clean` | Sınır dosyası sizden; zarar veriyorsa silinmez |
 | 6 | Camera optimization | `optimize` | Script |
+| 6b | Hatalı YKN incelemesi | `review` | Ajan düzeltir; çözemediğini size gösterir |
 | 7 | MASTER_FINAL_ALIGNMENT | `save-master` | Script |
 | 8 | PART'lara bölme | `parts` | Script |
 | 9 | Nokta bulutu | `cloud` | Script |
@@ -61,6 +63,16 @@ Yardımcı komut: `status` (hangi adımda kaldığınızı gösterir).
 - YKN koordinat listesi ve check point adları.
 
 ## Kurulum
+
+Terminal komutu çalıştırabilen ajanınıza şunu yazın:
+
+```
+https://github.com/ihabilisim/metashape-drone-survey.git
+Kur
+```
+
+Ajan [KURULUM.md](KURULUM.md) adımlarını izler: depoyu indirir, işletim sisteminize göre Metashape'i bulur ve
+yolunu size onaylatır. Elle kurmak isterseniz:
 
 ```bash
 git clone https://github.com/ihabilisim/metashape-drone-survey.git
@@ -90,42 +102,33 @@ Claude Code dışındaki ajanlarla henüz denenmedi.
 
 ## Kullanım
 
-### Sizin yapacaklarınız
+### İlk talimat
 
-1. **Metashape Professional**'ı açın.
-2. **Workflow → Add Folder** tıklayın.
-3. Projeye ekleyeceğiniz fotoğraf klasörünü seçin (örnek düzende `_Sources`).
-4. Projeyi kaydedin ve Metashape'te **kapatın**.
-5. Sonraki işlemleri skill yapar.
-
-Önerilen çalışma klasörü düzeni:
+Kurulumdan sonra **yeni bir oturum açın** ve ajanınıza şunu yazın:
 
 ```
-Projem/
-├── _Sources/       # drone fotoğrafları
+Yeni Projeye Başla
+```
+
+Claude Code dışındaki ajanlarda oturumu depoyu indirdiğiniz klasörde açın.
+
+### Sonrasında ne olur
+
+1. Ajan **proje klasörünüzün yerini** sorar (örnek: `/Users/ad/Projeler/2026-11-30/` ya da `D:\Projeler\2026-11-30\`).
+2. Eksikse, izninizle dört klasörü oluşturur:
+
+```
+2026-11-30/
+├── _DataExport/    # teslim dosyaları (DEM_1m.asc buraya yazılır)
 ├── _Project/       # .psx, config.json, yedekler, raporlar
 ├── _References/    # YKN ve check point listeleri
-└── _DataExport/    # teslim dosyaları (DEM_1m.asc buraya yazılır)
+└── _Sources/       # drone fotoğrafları (her uçuş ayrı alt klasör)
 ```
 
-YKN listelerinizi `_References` klasörüne koyun; ajan içe aktarır. Tam sıra: [islem-sirasi.md](.claude/skills/metashape-drone-survey/references/islem-sirasi.md).
-
-### Ajanınızla (önerilen)
-
-Ajanınıza yazın:
-
-```
-/Projeler/yol.psx projesinde fotoğrafları tek chunk'a aldım. Image Quality kontrolü ve Align Photos yap.
-```
-
-```
-YKN koordinatlarını yükledim. Check point'ler CP1 ve CP2. Markerları işaretleyip dengelemeyi yap.
-```
-
-```
-MASTER hazır. 4 PART'a böl, nokta bulutu ve zemin sınıflandırmasını yap.
-/Projeler/ykn_stereo70_hmn.csv listesiyle H_MN'e geçip 1 m ASC üret.
-```
+3. YKN listelerinizi `_References` içine, fotoğraflar yoksa `_Sources` içine eklemenizi ister.
+4. Siz Metashape'te *Workflow → Add Folder* ile fotoğrafları **tek chunk**'a alır, projeyi
+   `_Project/01_RAW_IMPORT.psx` olarak kaydedip **uygulamayı kapatırsınız**.
+5. Gerisini ajan [işlem sırasına](.claude/skills/metashape-drone-survey/references/islem-sirasi.md) göre yürütür.
 
 ### Komut satırından
 
@@ -142,10 +145,8 @@ ortam değişkeniyle yolunu verin.
 <details>
 <summary>Windows (denenmedi)</summary>
 
-`msdrone.sh` yerine Python scriptini doğrudan çağırın:
-
 ```
-"C:\Program Files\Agisoft\Metashape Pro\metashape.exe" -r .claude\skills\metashape-drone-survey\scripts\msdrone.py status C:\Projeler\config.json
+powershell -ExecutionPolicy Bypass -File .claude\skills\metashape-drone-survey\scripts\msdrone.ps1 status C:\Projeler\config.json
 ```
 
 </details>
@@ -171,6 +172,7 @@ Her komut şu üç durumdan biriyle biter:
 | `align.keypoint_limit` / `tiepoint_limit` | `80000` / `0` | Generic preselection kapalı |
 | `reference.camera_accuracy_m` | `0.04/0.04/0.06` | RTK fix uçuşlar için |
 | `optimize.use_camera_reference` | `true` | RTK fix değilse kapatın |
+| `review.pixel_error` / `error_factor` | `1.5` / `2.0` | Hangi YKN'nin incelemeye düşeceği |
 | `optimize.reprojection_error` | `0.5` | Tie point temizlik eşiği (en çok %10 siler) |
 | `parts.count` / `parts.groups` | `4` / boş | PART sayısı; PART başına uçuş grupları |
 | `cloud.downscale` / `cloud.filter` | `2` / `mild` | `2` = High kalite |
@@ -240,7 +242,10 @@ klasörünü yedekleyin.
 │   ├── msdrone.py            # komut yönlendirici
 │   ├── msd_common.py         # ayarlar, RMSE, ortak işlevler
 │   ├── stage_align.py        # status, quality, align
-│   ├── stage_georef.py       # marker, check point, optimize, master
+│   ├── stage_georef.py       # marker, check point, sınır temizliği, optimize, inceleme, master
+│   ├── boundary.py           # DXF/DWG sınır okuma
+│   ├── setup.sh / setup.ps1  # Metashape yolunu bulma
+│   ├── msdrone.ps1           # Windows çalıştırıcısı
 │   └── stage_products.py     # PART, nokta bulutu, zemin, dönüşüm, DEM, ASC
 ├── assets/config.example.json
 └── references/koordinat.md

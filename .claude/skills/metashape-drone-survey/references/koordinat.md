@@ -12,8 +12,9 @@ Romanya'da H_MN ile arası onlarca metredir. Metashape yalnız EGM96 ile gelir; 
 
 ## YKN dosyası
 `columns` Metashape sırasıdır: n=ad, x=DOĞU, y=KUZEY, z=yükseklik. Romanya listelerinde "X" çoğu zaman
-KUZEY, "Y" DOĞU'dur; öyleyse `"columns": "nyxz"`. Yanlış sıra: preview "kapsam dışında" der ya da hata metrelerce çıkar.
+KUZEY, "Y" DOĞU'dur; varsayılan `"nyxz"` buna göredir. Listeniz doğu, kuzey sırasındaysa `"nxyz"` yazın. Yanlış sıra: preview "kapsam dışında" der ya da hata metrelerce çıkar.
 
 ## Kamera referansı
-Optimizasyonda ve transform'da kamera GPS'i varsayılan olarak kapatılır (düşey sistem farkı, RTK fix
-belirsizliği). Yalnız RTK fix (DJI RtkFlag=50) ve YKN'ler de elipsoidal ise `optimize.use_camera_reference: true`.
+Optimizasyonda kamera GPS'i varsayılan olarak **açıktır** (`optimize.use_camera_reference: true`, 0.04/0.04/0.06 m).
+Fotoğraflarda RTK fix yoksa (DJI RtkFlag != 50) `optimize` uyarır; o durumda ayarı `false` yapmayı kullanıcıya sorun.
+`transform` kamera referanslarını her zaman kapatır (düşey sistem farkı).

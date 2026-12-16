@@ -21,6 +21,8 @@ DEFAULTS = {
                 "allow_no_check_points": False, "crops_per_marker": 8},
     "optimize": {"use_camera_reference": True, "gradual_selection": True, "reprojection_error": 0.5,
                  "max_removed_fraction": 0.1, "fit_b1_b2": False, "fit_k4": False},
+    "review": {"pixel_error": 1.5, "error_factor": 2.0, "min_error_m": 0.05, "min_pins": 4},
+    "boundary": {"file": "", "layers": [], "epsg": 3844, "buffer_m": 100.0, "min_camera_points": 100},
     "parts": {"count": 4, "overlap_m": 50.0, "camera_margin_m": 120.0, "groups": []},
     "cloud": {"downscale": 2, "filter": "mild"},
     "ground": {"max_angle": 30.0, "max_distance": 0.5, "max_terrain_slope": 90.0, "cell_size": 20.0,
@@ -69,7 +71,7 @@ class Ctx:
         """Hizalama aşamasının çalışma chunk'ı (PART ve MASTER dışındaki)."""
         name = self.cfg["chunk"]
         cands = [c for c in self.doc.chunks if (c.label == name if name else
-                 not (c.label.startswith("PART_") or c.label == MASTER))]
+                 not (c.label.startswith(("PART_", "YEDEK_")) or c.label == MASTER))]
         if len(cands) != 1:
             raise Stop("Çalışma chunk'ı tek değil (%s). Ayarda \"chunk\" adını verin. Mevcut: %s"
                        % (len(cands), [c.label for c in self.doc.chunks]))

@@ -2,10 +2,12 @@
 import json
 import math
 import os
+import shutil
 
 import Metashape as M
 
-from msd_common import (MASTER, WGS84, Stop, aligned, apply_reference_settings, fix_camera_crs, marker_crs, read_points, marker_errors, pinned, sample_tie_points,
+import boundary
+from msd_common import (MASTER, WGS84, Stop, aligned, apply_reference_settings, fix_camera_crs, marker_crs, from_internal, read_points, marker_errors, pinned, sample_tie_points,
                         say, say_errors)
 
 
@@ -111,6 +113,10 @@ def markers_set(ctx, picks_path, pin=True):
         if cid not in index:
             raise Stop("crops.json içinde yok: %s" % cid)
         c = index[cid]
+        if xy == "sil":
+            by_label[c["marker"]].projections[cams[c["camera_key"]]] = None
+            n += 1
+            continue
         if not (0 <= xy[0] <= c["size"] and 0 <= xy[1] <= c["size"]):
             raise Stop("%s: koordinat kırpım dışında: %s" % (cid, xy))
         coord = M.Vector([c["x0"] + xy[0] / c["scale"], c["y0"] + xy[1] / c["scale"]])
@@ -184,12 +190,8 @@ def _gradual(chunk, criterion, limit, max_fraction):
     return n
 
 
-def optimize(ctx):
-    chunk = ctx.chunk()
+def _adjust(ctx, chunk, gradual):
     o = ctx.cfg["optimize"]
-    control = [m for m in chunk.markers if m.reference.enabled and m.reference.location and len(pinned(m)) >= 2]
-    if len(control) < 3:
-        raise Stop("En az 3 kontrol YKN'si ve her birinde 2+ pinli fotoğraf gerekli (şu an %d)." % len(control))
     apply_reference_settings(chunk, ctx.cfg["reference"])
     not_fixed = 0
     for cam in chunk.cameras:
@@ -203,14 +205,24 @@ def optimize(ctx):
     if not_fixed:
         say("UYARI: %d fotoğrafta RTK fix yok (RtkFlag != 50). Bu kameralar için 0.04 m doğruluk iyimser; "
             "MRK/Timestamp dosyalarını kontrol edin." % not_fixed)
-    before = len(aligned(chunk))
     removed = 0
-    if o["gradual_selection"]:
+    if o["gradual_selection"] and gradual:
         removed = _gradual(chunk, M.TiePoints.Filter.ReprojectionError, o["reprojection_error"],
                            o["max_removed_fraction"])
     chunk.optimizeCameras(fit_f=True, fit_cx=True, fit_cy=True, fit_k1=True, fit_k2=True, fit_k3=True, fit_p1=True,
                           fit_p2=True, fit_b1=o["fit_b1_b2"], fit_b2=o["fit_b1_b2"], fit_k4=o["fit_k4"],
                           adaptive_fitting=False)
+    return removed, not_fixed
+
+
+def optimize(ctx, gradual=True):
+    chunk = ctx.chunk()
+    o = ctx.cfg["optimize"]
+    control = [m for m in chunk.markers if m.reference.enabled and m.reference.location and len(pinned(m)) >= 2]
+    if len(control) < 3:
+        raise Stop("En az 3 kontrol YKN'si ve her birinde 2+ pinli fotoğraf gerekli (şu an %d)." % len(control))
+    before = len(aligned(chunk))
+    removed, not_fixed = _adjust(ctx, chunk, gradual)
     if len(aligned(chunk)) < before:
         raise Stop("Optimizasyon %d kameranın hizalamasını düşürdü; KAYDEDİLMEDİ. optimize.gradual_selection=false "
                    "ile çalıştırın ya da eşiği yükseltin." % (before - len(aligned(chunk))))
@@ -219,6 +231,245 @@ def optimize(ctx):
     err = marker_errors(chunk)
     say_errors(err)
     ctx.report("optimize", dict(err, removed_tie_points=removed, cameras_without_rtk_fix=not_fixed))
+
+
+def _split(chunk, region, crs):
+    """(içeride kalan track_id'ler, dışarıdaki nokta indisleri, geçerli nokta sayısı)"""
+    matrix, keep, outside, total = chunk.transform.matrix, set(), [], 0
+    for i, p in enumerate(chunk.tie_points.points):
+        if not p.valid:
+            continue
+        total += 1
+        c = p.coord
+        g = from_internal(chunk, M.Vector([c.x / c.w, c.y / c.w, c.z / c.w]), crs)
+        if region.contains(g.x, g.y):
+            keep.add(p.track_id)
+        else:
+            outside.append(i)
+    return keep, outside, total
+
+
+def _remove(chunk, indices):
+    points = chunk.tie_points.points
+    for p in points:
+        p.selected = False
+    for i in indices:
+        points[i].selected = True
+    chunk.tie_points.removeSelectedPoints()
+
+
+def _trial(ctx, chunk, region, crs):
+    """Kopya üzerinde dengeleme: (check point ortalama karesel 3B hatası, hizalı kamera sayısı). Kopya silinir."""
+    trial = chunk.copy(items=[M.DataSource.TiePointsData], keypoints=True)
+    try:
+        if region is not None:
+            _remove(trial, _split(trial, region, crs)[1])
+        _adjust(ctx, trial, True)
+        check = [r["total"] for r in marker_errors(trial)["markers"] if r["type"] == "check" and r["pins"] >= 2]
+        return (math.sqrt(sum(x * x for x in check) / len(check)) if check else None), len(aligned(trial))
+    finally:
+        ctx.doc.remove([trial])
+
+
+def boundary_clean(ctx, dry_run=False):
+    """Sınırın (tampon dahil) yatayda dışında kalan tie point'leri siler. Önce --dry-run."""
+    chunk = ctx.chunk()
+    b = ctx.cfg["boundary"]
+    if not b["file"]:
+        raise Stop("boundary.file boş. Kullanıcıdan sınır dosyasını (DXF/DWG) isteyin.")
+    path = os.path.abspath(os.path.expanduser(b["file"]))
+    if not os.path.isfile(path):
+        raise Stop("Sınır dosyası yok: %s" % path)
+    if not aligned(chunk) or chunk.tie_points is None or chunk.transform.matrix is None:
+        raise Stop("Önce align çalıştırın (konumlandırılmış chunk gerekli).")
+    try:
+        shapes = boundary.read_dxf(boundary.as_dxf(path, ctx.work))
+    except boundary.BoundaryError as e:
+        raise Stop(str(e))
+    layers = {}
+    for layer, closed, pts in shapes:
+        n = layers.setdefault(layer, [0, 0])
+        n[0 if closed else 1] += 1
+    for layer, (c, o) in sorted(layers.items()):
+        say("katman %-30s kapalı=%d açık=%d" % (layer, c, o))
+    wanted = {x.lower() for x in b["layers"]}
+    unknown = wanted - {x.lower() for x in layers}
+    if unknown:
+        raise Stop("Sınır katmanı dosyada yok: %s" % sorted(unknown))
+    chosen = [s for s in shapes if not wanted or s[0].lower() in wanted]
+    polygons = [pts for _, closed, pts in chosen if closed and len(pts) >= 3]
+    if not polygons:
+        raise Stop("Seçilen katmanda kapalı poligon yok. Sınırı kapalı polyline olarak çizip verin "
+                   "(açık sol/sağ çizgilerden alan uydurulmaz).")
+    if not wanted and len(layers) > 1:
+        raise Stop("Dosyada birden çok katman var; hangisi sınır? Kullanıcıya sorup boundary.layers'a yazın.")
+    region = boundary.Region(polygons, b["buffer_m"])
+
+    crs = M.CoordinateSystem("EPSG::%d" % b["epsg"])
+    tp = chunk.tie_points
+    keep, outside, total = _split(chunk, region, crs)
+    if not keep:
+        raise Stop("Sınırın içinde hiç tie point yok. boundary.epsg ya da dosyanın koordinat sistemi yanlış olabilir.")
+    weak = [cam.label for cam in aligned(chunk)
+            if sum(pr.track_id in keep for pr in tp.projections[cam]) < b["min_camera_points"]]
+    share = len(outside) / total
+    say("sınır: %d poligon, tampon %.0f m | tie point: %d, silinecek: %d (%%%.0f)"
+        % (len(polygons), b["buffer_m"], total, len(outside), 100 * share))
+    ctx.report("boundary", {"file": path, "buffer_m": b["buffer_m"], "total": total, "outside": len(outside),
+                            "weak_cameras": weak})
+    if weak:
+        say("zayıf kalacak kamera: %d, ör. %s" % (len(weak), weak[:5]))
+    control = [m for m in chunk.markers if m.reference.enabled and m.reference.location and len(pinned(m)) >= 2]
+    check = [m for m in chunk.markers if not m.reference.enabled and m.reference.location and len(pinned(m)) >= 2]
+    if len(control) < 3 or not check:
+        raise Stop("Temizliğin zarar verip vermediği ölçülemiyor: önce YKN'leri pinleyin (3+ kontrol, 1+ check) "
+                   "ve checkpoints çalıştırın.")
+    worse, detail = None, None
+    if outside and not weak:
+        before, n_before = _trial(ctx, chunk, None, crs)
+        after, n_after = _trial(ctx, chunk, region, crs)
+        say("deneme dengelemesi, check point hatası: temizliksiz %.3f m (%d kamera) → temizlikli %.3f m (%d kamera)"
+            % (before, n_before, after, n_after))
+        worse = n_after < n_before or after > max(before * 1.25, before + 0.02)
+        detail = {"check_before_m": round(before, 4), "check_after_m": round(after, 4), "worse": worse}
+        ctx.report("boundary", {"file": path, "buffer_m": b["buffer_m"], "total": total, "outside": len(outside),
+                                "weak_cameras": weak, "trial": detail})
+    if dry_run:
+        say("deneme çalışması: hiçbir şey silinmedi" + (" | UYARI: temizlik sonucu bozuyor" if worse else ""))
+        return
+    if worse:
+        raise Stop("Sınır temizliği check point hatasını ya da hizalamayı bozuyor; SİLİNMEDİ. boundary.buffer_m "
+                   "değerini büyütüp --dry-run ile yeniden deneyin ya da temizliği atlayın.")
+    if weak:
+        raise Stop("%d kamerada %d'den az tie point kalacak; SİLİNMEDİ. boundary.buffer_m değerini büyütün ya da "
+                   "bu fotoğrafları kullanıcıyla değerlendirin." % (len(weak), b["min_camera_points"]))
+    if not outside:
+        return
+    if not any(c.label.startswith("YEDEK_") for c in ctx.doc.chunks):
+        backup = chunk.copy(items=[M.DataSource.TiePointsData], keypoints=True)
+        backup.label = "YEDEK_sinir_oncesi"
+    _remove(chunk, outside)
+    ctx.save()
+    say("silindi: %d tie point | yedek chunk: YEDEK_sinir_oncesi | sırada: optimize" % len(outside))
+
+
+def _safe(name):
+    return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name)
+
+
+def _crosshair(image, x, y, gap=14, arm=60):
+    """Pinin yerine, merkezi boş sarı artı çizer (hedef görünür kalsın). Yeni görüntü döndürür."""
+    w, h = image.width, image.height
+    raw = bytearray(image.tostring())
+    bpp = len(raw) // (w * h)
+    colour = bytes([255, 255, 0, 255][:bpp])
+    x, y = int(round(x)), int(round(y))
+    for d in range(gap, arm):
+        for t in (-1, 0, 1):
+            for px, py in ((x - d, y + t), (x + d, y + t), (x + t, y - d), (x + t, y + d)):
+                if 0 <= px < w and 0 <= py < h:
+                    raw[(py * w + px) * bpp:(py * w + px + 1) * bpp] = colour
+    return M.Image.fromstring(bytes(raw), w, h, image.channels, image.data_type)
+
+
+def review(ctx, only=""):
+    """Hatası diğerlerinden yüksek YKN'leri bulur; her biri için pinlerin görsellerini ve bir rapor hazırlar."""
+    chunk = ctx.chunk()
+    rv = ctx.cfg["review"]
+    err = marker_errors(chunk)
+    if not err["markers"]:
+        raise Stop("Hata hesaplanacak marker yok; önce pinleyip optimize çalıştırın.")
+    medians = {}
+    for kind in ("control", "check"):
+        t = sorted(r["total"] for r in err["markers"] if r["type"] == kind)
+        if t:
+            medians[kind] = t[len(t) // 2]
+    by_label = {m.label: m for m in chunk.markers}
+    rows = {r["label"]: r for r in err["markers"]}
+    folder = os.path.join(ctx.work, "inceleme")
+    shutil.rmtree(folder, ignore_errors=True)  # yalnız bu komutun ürettiği klasör
+    os.makedirs(folder)
+    index_path = os.path.join(ctx.work, "crops.json")
+    index = {}
+    if os.path.isfile(index_path):
+        with open(index_path, encoding="utf-8") as f:
+            index = json.load(f)
+    flagged = []
+    for m in chunk.markers:
+        if not m.reference.location:
+            continue
+        pins = []
+        for cam in pinned(m):
+            uv = cam.project(m.position) if (cam.transform and m.position is not None) else None
+            coord = m.projections[cam].coord
+            pins.append((math.hypot(uv.x - coord.x, uv.y - coord.y) if uv else None, cam, coord))
+        pins.sort(key=lambda p: -(p[0] if p[0] is not None else 1e9))
+        r = rows.get(m.label)
+        why = []
+        if not pins:
+            continue  # hiç pinlenmemiş (ör. fotoğraf alanı dışında); raporda ayrıca listelenir
+        if len(pins) < rv["min_pins"]:
+            why.append("yalnız %d pin" % len(pins))
+        if r:
+            limit = max(rv["min_error_m"], rv["error_factor"] * medians[r["type"]])
+            if r["total"] > limit:
+                why.append("toplam hata %.3f m (aynı türün ortancası %.3f m)" % (r["total"], medians[r["type"]]))
+        bad = sum(p[0] is None or p[0] > rv["pixel_error"] for p in pins)
+        if bad:
+            why.append("%d pinde %.1f pikselden büyük sapma" % (bad, rv["pixel_error"]))
+        if only:
+            if m.label.lower() != only.lower():
+                continue
+        elif not why:
+            continue
+        sub_dir = os.path.join(folder, _safe(m.label))
+        os.makedirs(sub_dir)
+        items = []
+        for px, cam, coord in pins:
+            win = min(200, cam.sensor.width, cam.sensor.height)
+            img, x0, y0 = _crop(cam.photo.image(), coord.x, coord.y, win, 800)
+            scale = 800 / win
+            cid = "%s__%s__r" % (_safe(m.label), cam.key)
+            path = os.path.join(sub_dir, "%s__%s__%s.jpg" % ("yok" if px is None else "%05.1fpx" % px,
+                                                            _safe(cam.label), cam.key))
+            _crosshair(img, (coord.x - x0) * scale, (coord.y - y0) * scale).save(path)
+            index[cid] = {"marker": m.label, "camera_key": cam.key, "camera": cam.label, "x0": x0, "y0": y0,
+                          "scale": scale, "size": 800, "file": path, "prediction": "review"}
+            items.append({"crop_id": cid, "camera": cam.label, "error_px": None if px is None else round(px, 2),
+                          "file": path})
+        flagged.append({"label": m.label, "type": r["type"] if r else "?", "why": why, "error": r, "pins": items})
+    # en bozuk olan en üstte: tek hatalı pin diğer YKN'leri de bozabilir
+    flagged.sort(key=lambda f: -max((p["error_px"] or 1e9) for p in f["pins"]))
+    unpinned = [m.label for m in chunk.markers if m.reference.location and not pinned(m)]
+    with open(index_path, "w", encoding="utf-8") as f:
+        json.dump(index, f, ensure_ascii=False, indent=2)
+    lines = ["# YKN incelemesi", ""]
+    lines += ["RMSE kontrol: %s" % err["rmse_control"], "RMSE check: %s" % err["rmse_check"], ""]
+    if len(flagged) > 1:
+        lines += ["Listenin en üstündekinden başlayın: tek hatalı pin diğerlerini de yüksek gösterebilir. "
+                  "Düzelttikten sonra `optimize --no-gradual` ve `review` yeniden çalıştırılır.", ""]
+    if not flagged:
+        lines.append("Eşikleri aşan YKN yok. Bu, pinlerin doğru yerde olduğunun kanıtı değildir.")
+    for item in flagged:
+        lines += ["## %s (%s)" % (item["label"], item["type"]), "", "Neden: " + "; ".join(item["why"] or ["istendi"]), ""]
+        if item["type"] == "check":
+            lines += ["Check point: pini yalnız artı hedefin merkezinde DEĞİLSE düzeltin. Hata küçülsün diye "
+                      "oynatmayın; yoksa bağımsız denetim olmaktan çıkar.", ""]
+        lines += ["| Fotoğraf | Sapma (px) | Görsel |", "|---|---|---|"]
+        for p in item["pins"]:
+            rel = os.path.relpath(p["file"], folder)
+            lines.append("| %s | %s | [%s](<%s>) |" % (p["camera"], p["error_px"], os.path.basename(rel), rel))
+        lines.append("")
+    if unpinned:
+        lines += ["Hiç pinlenmemiş: %s" % ", ".join(unpinned), ""]
+    report = os.path.join(folder, "INCELEME.md")
+    with open(report, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    ctx.report("review", {"flagged": flagged, "unpinned": unpinned})
+    say_errors(err)
+    for item in flagged:
+        say("İNCELE %s: %s" % (item["label"], "; ".join(item["why"] or ["istendi"])))
+    say("incelenecek YKN: %d | %s" % (len(flagged), report))
 
 
 def save_master(ctx):

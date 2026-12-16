@@ -4,6 +4,13 @@ Bu depo, Agisoft Metashape Professional ile drone ölçülerini işleyen bir iş
 olursan ol (Claude Code, OpenAI Codex, Gemini CLI, Cursor, Copilot ya da başka biri) aynı talimatları izle.
 (Instructions are in Turkish. Reply to the user in the user's own language.)
 
+## Kurulum
+Kullanıcı deponun adresini verip "Kur" derse [KURULUM.md](KURULUM.md) adımlarını izle.
+
+## Yeni proje
+Kullanıcı "Yeni Projeye Başla" derse ya da yeni bir drone projesine başlıyorsa [proje-baslangic.md](.claude/skills/metashape-drone-survey/references/proje-baslangic.md)
+adımlarını izle; ilk işin proje klasörünü sormak.
+
 ## Önce oku
 1. [SKILL.md](.claude/skills/metashape-drone-survey/SKILL.md): nasıl çalışılır (`.claude` altında olması yalnız
    klasör adıdır; içerik her ajan içindir).
@@ -29,11 +36,11 @@ okuma aracınla aç.
 Windows (denenmedi):
 
 ```
-"C:\Program Files\Agisoft\Metashape Pro\metashape.exe" -r .claude\skills\metashape-drone-survey\scripts\msdrone.py <komut> <config.json>
+powershell -ExecutionPolicy Bypass -File .claude\skills\metashape-drone-survey\scripts\msdrone.ps1 <komut> <config.json>
 ```
 
 Komutlar sırayla: `status`, `quality`, `align`, `import-ykn`, `markers-preview`, `markers-set`, `checkpoints`,
-`optimize`, `save-master`, `parts`, `cloud`, `ground`, `transform`, `dem`, `export-asc`.
+`boundary-clean` (yalnız sınır dosyası verildiyse), `optimize`, `review`, `save-master`, `parts`, `cloud`, `ground`, `transform`, `dem`, `export-asc`.
 Her komut `[MSD] OK`, `[MSD] STOP` ya da `[MSD] ERROR` ile biter.
 
 ## Kurallar

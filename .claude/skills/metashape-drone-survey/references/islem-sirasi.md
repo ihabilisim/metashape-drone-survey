@@ -3,15 +3,10 @@
 Sıra ve ayarlar sahada kullanılan çalışma reçetesidir; varsayılanlar `scripts/msd_common.py` içinde bunlarla aynıdır.
 Projeye özel bilgiler (check point adları, YKN dosyaları, PART grupları) projenin `config.json` dosyasına yazılır.
 
-## A. Kullanıcı yapar
-1. Metashape Professional'ı açar, yeni proje oluşturur: `_Project/01_RAW_IMPORT.psx`.
-2. **Workflow → Add Folder**: `_Sources` altındaki tüm uçuşlar **tek chunk**'a; her uçuş ayrı **Camera Group**.
-3. Eksik uçuş ya da bariz hatalı görüntü seti olmadığına bakar.
-4. YKN listelerini `_References` klasörüne koyar:
-   - BLh listesi (ilk hizalama): virgül ayraçlı; ad, enlem, boylam, yükseklik
-   - Stereo70 listesi (son dönüşüm): sekme ayraçlı; ad, **kuzey**, **doğu**, yükseklik (H_MN)
-5. Check point adlarını söyler.
-6. Projeyi kaydeder ve **kapatır**. Gerisini ajan yürütür.
+## A. Başlangıç
+Ayrıntısı [proje-baslangic.md](proje-baslangic.md): ajan proje klasörünü sorar, dört klasörü (`_DataExport`, `_Project`,
+`_References`, `_Sources`) hazırlar, YKN listelerini ve fotoğrafları ister; kullanıcı fotoğrafları tek chunk'a alıp
+projeyi `_Project/01_RAW_IMPORT.psx` olarak kaydeder ve Metashape'i kapatır.
 
 ## B. Ajan yapar
 | Sıra | İşlem | Komut | Ayar |
@@ -20,12 +15,15 @@ Projeye özel bilgiler (check point adları, YKN dosyaları, PART grupları) pro
 | 2 | Image Quality | `quality` | yalnız puana bakıp silme / devre dışı bırakma yok; düşükleri görsel kontrol et |
 | 3 | Align Photos | `align` | High; Generic preselection **OFF** (uzun koridorda yanlış eşleşme); Reference: Source; Key point 80000; Tie point 0; Exclude stationary ON; Guided OFF; Adaptive OFF; key point'ler saklanır |
 | 4 | Kontrol | | tüm kameralar hizalı, component = 1, koridor geometrisi düzgün |
+| 4b | Sınır dosyası sorusu | | "Sınır dosyasını yüklemek ister misiniz?" (kamulaştırma ya da başka alan; DXF/DWG) |
 | 5 | YKN yükleme | `import-ykn` | BLh listesi, WGS 84 (EPSG:4326) |
 | 6 | YKN işaretleme | `markers-preview`, `markers-set` | her YKN için 6–10 iyi dağılmış projeksiyon; belirsiz olanı pinleme |
 | 7 | Check point | `checkpoints` | listedekiler unchecked, diğerleri control |
+| 7b | Sınır dışı tie point temizliği | `boundary-clean --dry-run`, sonra `boundary-clean` | yalnız sınır dosyası verildiyse; check point hatası kötüleşiyorsa silinmez |
 | 8 | Temizlik + Optimize | `optimize` | yalnız Reprojection Error; f, cx, cy, k1–k3, p1, p2; k4, b1, b2 OFF; kamera referansı açık (0.04/0.04/0.06 m) |
+| 8b | YKN incelemesi | `review` | hatası yüksek YKN'leri ajan düzeltir; çözemediğini kullanıcıya gösterir; sonra `optimize --no-gradual` |
 | 9 | MASTER | `save-master` | `MASTER_FINAL_ALIGNMENT.psx` |
-| 10 | PART | `parts` | 3 ya da 4; `parts.groups` ile yalnız ilgili uçuşlar |
+| 10 | PART | `parts` | önce hangi uçuşların girdiğini sor; 3 ya da 4; `parts.groups` ile yalnız ilgili uçuşlar |
 | 11 | Point cloud | `cloud` | High, Mild, renk ve confidence ON, depth map yeniden kullanılmaz |
 | 12 | Kontrol | | bariz artefaktları kullanıcı temizler; düşük confidence tek başına silme sebebi değil |
 | 13 | Ground | `ground` | açı 30°, mesafe 0.50 m, arazi eğimi 90°, hücre 20 m, erosion 0.50 m |

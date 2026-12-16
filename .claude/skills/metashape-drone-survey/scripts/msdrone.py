@@ -14,7 +14,7 @@ import stage_products  # noqa: E402
 COMMANDS = {
     "status": stage_align.status, "quality": stage_align.quality, "align": stage_align.align,
     "markers-preview": stage_georef.markers_preview, "markers-set": stage_georef.markers_set,
-    "import-ykn": stage_georef.import_ykn, "checkpoints": stage_georef.checkpoints, "optimize": stage_georef.optimize, "save-master": stage_georef.save_master,
+    "import-ykn": stage_georef.import_ykn, "checkpoints": stage_georef.checkpoints, "optimize": stage_georef.optimize, "review": stage_georef.review, "boundary-clean": stage_georef.boundary_clean, "save-master": stage_georef.save_master,
     "parts": stage_products.parts, "cloud": stage_products.cloud, "ground": stage_products.ground,
     "transform": stage_products.transform, "dem": stage_products.dem, "export-asc": stage_products.export_asc,
 }
@@ -32,6 +32,12 @@ def main(argv):
             kwargs["window"] = int(rest[0])
         if cmd == "markers-set":
             kwargs = {"picks_path": rest[0], "pin": "--approx" not in rest}
+        if cmd == "optimize":
+            kwargs["gradual"] = "--no-gradual" not in rest
+        if cmd == "boundary-clean":
+            kwargs["dry_run"] = "--dry-run" in rest
+        if cmd == "review" and rest:
+            kwargs["only"] = rest[0]
         if cmd == "cloud" and rest:
             kwargs["only"] = rest[0]
         COMMANDS[cmd](ctx, **kwargs)
