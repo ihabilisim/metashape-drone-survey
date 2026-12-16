@@ -1,4 +1,4 @@
-# Kullanım: msdrone.ps1 <komut> <config.json> [seçenek]   (Windows; henüz denenmedi)
+﻿# Kullanım: msdrone.ps1 <komut> <config.json> [seçenek]   (Windows; henüz denenmedi)
 param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$Config,
       [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
 $conf = Join-Path $env:USERPROFILE ".metashape-drone-survey\metashape_path"

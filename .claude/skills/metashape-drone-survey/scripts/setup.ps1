@@ -1,4 +1,4 @@
-# Metashape'in yerini bulur ve kaydeder (Windows). Windows'ta henüz denenmedi.
+﻿# Metashape'in yerini bulur ve kaydeder (Windows). Windows'ta henüz denenmedi.
 #   setup.ps1                  bulunan yolları listeler, tek ise kaydeder
 #   setup.ps1 -Set "<yol>"     kullanıcının verdiği metashape.exe yolunu kaydeder
 #   setup.ps1 -Claude          skill'i ayrıca %USERPROFILE%\.claude\skills altına kurar
