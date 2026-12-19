@@ -22,6 +22,8 @@ Sie laden die Fotos in einen Chunk und liefern die Passpunktlisten (GCP). Skript
 
 Der Agent antwortet in Ihrer Sprache. Die Anleitungsdateien und Skriptmeldungen sind auf Türkisch.
 
+**[PPK](.claude/skills/metashape-drone-survey/references/ppk.md)**  GNSS-Daten prüfen, Kamerapositionen importieren oder DJI-MRK und RINEX mit RTKLIB auswerten. Noch kein Feldtest. Anleitung auf Türkisch.
+
 ## Funktionen
 
 - Prüfung der Bildqualität (listet Fotos unter 0,5; löscht nichts)
@@ -48,6 +50,8 @@ Install
 ```
 
 Der Agent folgt [KURULUM.md](KURULUM.md): Er prüft git, lädt das Repository herunter, sucht Metashape für Ihr Betriebssystem und lässt Sie den Pfad bestätigen. Mit Claude Code installiert er zusätzlich den Skill nach `~/.claude/skills`. Zum Aktualisieren senden Sie dieselbe Nachricht erneut.
+
+Die Installation prüft, ob `rnx2rtkp` aus RTKLIB vorhanden ist, und installiert es bei Bedarf automatisch. macOS und Linux benötigen einen C-Compiler und make. Windows lädt die offizielle Programmdatei herunter. Downloads werden mit SHA-256 geprüft.
 
 <details>
 <summary>Manuelle Installation</summary>

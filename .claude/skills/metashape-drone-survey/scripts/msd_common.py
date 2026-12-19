@@ -11,6 +11,7 @@ WGS84 = M.CoordinateSystem("EPSG::4326")
 DEFAULTS = {
     "project": "",
     "chunk": "",
+    "ppk": {"file": "", "crs": "", "flights": [], "max_gap_s": 0.5, "allow_partial": False, "allow_float": False},
     "quality": {"threshold": 0.5, "auto_disable": False},
     "reference": {"camera_accuracy_m": [0.04, 0.04, 0.06], "rotation_accuracy_deg": 1000.0,
                   "marker_accuracy_m": 0.025, "scalebar_accuracy_m": 0.001, "marker_accuracy_pix": 0.5,

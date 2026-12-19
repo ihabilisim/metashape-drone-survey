@@ -15,7 +15,7 @@ Yolda boşluk ve Türkçe karakter olabilir; komutlarda tırnak içine al. Klas�
 Var olan dosyaları taşıma, silme, yeniden adlandırma.
 
 ## 3. YKN listeleri → `_References`
-Klasör boşsa kullanıcıdan eklemesini iste:
+Önce hedef yatay ve düşey sistemi öğren. Aşağıdaki Stereo70 ve H_MN örnekleri yalnız Romanya içindir. Eksik listeleri iste.
 - BLh listesi (ilk hizalama): virgül ayraçlı; ad, enlem, boylam, elipsoidal (WGS84) yükseklik
 - Stereo70 listesi (son dönüşüm): sekme ayraçlı; ad, kuzey, doğu, yükseklik (H_MN)
 
@@ -40,4 +40,4 @@ Kullanıcıdan şunu iste:
 2. `~/.metashape-drone-survey/metashape_path` yoksa `scripts/setup.sh` (Windows: `setup.ps1`) çalıştır ve bulunan
    yolu kullanıcıya onaylat. Sonra `status`: tek chunk, camera group'lar, fotoğraf sayısı `_Sources` ile tutuyor mu? Tutmuyorsa söyle.
 3. `.psx` ve `.files` yedeğini sor.
-4. [islem-sirasi.md](islem-sirasi.md) sırasıyla `quality` adımından devam et.
+4. [islem-sirasi.md](islem-sirasi.md) sırasıyla `gnss-audit` adımından devam et. PPK varsa [ppk.md](ppk.md) kılavuzunu izle.

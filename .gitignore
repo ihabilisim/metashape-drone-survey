@@ -20,3 +20,15 @@ config.json
 
 # Kişisel / projeye özel dosyalar repoya girmez
 ozel/
+
+# GNSS saha verileri
+_Sources/
+_References/
+_Project/
+_DataExport/
+*.[Mm][Rr][Kk]
+*.[Oo][Bb][Ss]
+*.[Nn][Aa][Vv]
+*.[Rr][Nn][Xx]
+*.[Pp][Oo][Ss]
+*.[0-9][0-9][oOnNgG]

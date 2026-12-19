@@ -5,7 +5,7 @@ olursan ol (Claude Code, OpenAI Codex, Gemini CLI, Cursor, Copilot ya da başka 
 (Instructions are in Turkish. Reply to the user in the user's own language.)
 
 ## Kurulum
-Kullanıcı deponun adresini verip "Kur" derse [KURULUM.md](KURULUM.md) adımlarını izle.
+Kullanıcı deponun adresini verip "Kur" veya "Install" derse RTKLIB kurulumu dahil [KURULUM.md](KURULUM.md) adımlarını izle.
 
 ## Yeni proje
 Kullanıcı "Yeni Projeye Başla" ya da "Start New Project" derse ya da yeni bir drone projesine başlıyorsa [proje-baslangic.md](.claude/skills/metashape-drone-survey/references/proje-baslangic.md)
@@ -39,7 +39,10 @@ Windows (denenmedi):
 powershell -ExecutionPolicy Bypass -File .claude\skills\metashape-drone-survey\scripts\msdrone.ps1 <komut> <config.json>
 ```
 
-Komutlar sırayla: `status`, `quality`, `align`, `import-ykn`, `markers-preview`, `markers-set`, `checkpoints`,
+PPK için [kılavuzu](.claude/skills/metashape-drone-survey/references/ppk.md) oku. Ham verilerde `ppk-process`,
+hazır ve üretilmiş listelerde `ppk-review`, ardından `ppk-import` komutlarını hizalamadan önce çalıştır.
+
+Komutlar sırayla: `status`, `gnss-audit`, isteğe bağlı PPK, `quality`, `align`, `import-ykn`, `markers-preview`, `markers-set`, `checkpoints`,
 `boundary-clean` (yalnız sınır dosyası verildiyse), `optimize`, `review`, `save-master`, `parts`, `cloud`, `ground`, `transform`, `dem`, `export-asc`.
 Her komut `[MSD] OK`, `[MSD] STOP` ya da `[MSD] ERROR` ile biter.
 

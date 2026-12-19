@@ -23,6 +23,8 @@ arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
 > ⚠️ **Deneysel sürüm.** Doğruluğu gerçek bir haritalama uçuşuyla henüz kanıtlanmadı.
 > Teslim etmeden önce [Doğrulama durumu](#doğrulama-durumu) bölümünü okuyun.
 
+**[PPK](.claude/skills/metashape-drone-survey/references/ppk.md)**  GNSS kayıtlarını denetleyin, hazır kamera koordinatlarını aktarın veya RTKLIB ile DJI MRK ve RINEX verilerinden hesaplayın. Gerçek PPK uçuşuyla henüz doğrulanmadı.
+
 ## Neler yapar?
 
 - **Kalite kontrolü:** Image Quality < 0.5 olanları listeler; kendiliğinden silmez.
@@ -48,6 +50,7 @@ arayüz açılmadan çalışır. Sunucu kurulmaz, ek Python paketi gerekmez.
 | # | Adım | Komut | Kim |
 |---|------|-------|-----|
 | 1 | Fotoğraflar tek chunk'a (*Workflow → Add Folder*) | yok | Siz |
+| 1a | GNSS ve isteğe bağlı PPK | `gnss-audit`, `ppk-process`, `ppk-review`, `ppk-import` | Ajan ve ham hesapta RTKLIB |
 | 2 | Image Quality | `quality` | Script |
 | 3 | Align Photos | `align` | Script |
 | 4 | YKN markerları | `import-ykn`, `markers-preview`, `markers-set` | Liste sizden, işaretleme ajandan, kontrol sizden |
@@ -84,9 +87,12 @@ Ajan [KURULUM.md](KURULUM.md) adımlarını izler:
 
 1. Git kurulu mu, bakar.
 2. Depoyu ev klasörünüze indirir.
-3. İşletim sisteminize göre Metashape'i bulur ve yolunu size onaylatır
+3. PPK için [RTKLIB](https://github.com/tomojitakasu/RTKLIB) `rnx2rtkp` aracını kontrol eder ve eksikse otomatik kurar.
+4. İşletim sisteminize göre Metashape'i bulur ve yolunu size onaylatır
    (örnek: `/Applications/MetashapePro.app` ya da `C:\Program Files\Agisoft\Metashape Pro\metashape.exe`).
-4. Claude Code kullanıyorsanız skill'i `~/.claude/skills` altına kurar.
+5. Claude Code kullanıyorsanız skill'i `~/.claude/skills` altına kurar.
+
+macOS ve Linux’ta C derleyicisi ve make gerekir. Windows kurucusu resmî çalıştırıcıyı indirir. İndirmeler SHA-256 ile kontrol edilir. RTKLIB kendi lisansına tabidir.
 
 **Güncelleme:** aynı mesajı yeniden yazın; ajan depoyu günceller ve skill kopyasını yeniler.
 
@@ -205,7 +211,7 @@ Her komut şu üç durumdan biriyle biter:
 | `quality.auto_disable` | `false` | `true` ise eşik altını devre dışı bırakır |
 | `align.keypoint_limit` / `tiepoint_limit` | `80000` / `0` | Generic preselection kapalı |
 | `reference.camera_accuracy_m` | `0.04/0.04/0.06` | RTK fix uçuşlar için |
-| `optimize.use_camera_reference` | `true` | RTK fix değilse kapatın |
+| `optimize.use_camera_reference` | `true` | PPK için kamera bazlı doğruluklar korunur |
 | `review.pixel_error` / `error_factor` | `1.5` / `2.0` | Hangi YKN'nin incelemeye düşeceği |
 | `optimize.reprojection_error` | `0.5` | Tie point temizlik eşiği (en çok %10 siler) |
 | `parts.count` / `parts.groups` | `4` / boş | PART sayısı; PART başına uçuş grupları |

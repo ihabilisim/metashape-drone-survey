@@ -197,13 +197,19 @@ def _adjust(ctx, chunk, gradual):
     for cam in chunk.cameras:
         cam.reference.enabled = bool(o["use_camera_reference"]) and cam.reference.location is not None
         cam.reference.rotation_enabled = False
+        if "msdrone/ppk_quality" in cam.meta.keys():
+            if cam.reference.accuracy is None or "msdrone/ppk_use" not in cam.meta.keys():
+                raise Stop("Eksik PPK doğruluk bilgisi: %s" % cam.label)
+            cam.reference.enabled = cam.reference.enabled and cam.meta["msdrone/ppk_use"] == "1"
+            continue
         if o["use_camera_reference"]:
-            cam.reference.accuracy = M.Vector(ctx.cfg["reference"]["camera_accuracy_m"])
+            if cam.reference.accuracy is None:
+                cam.reference.accuracy = M.Vector(ctx.cfg["reference"]["camera_accuracy_m"])
             meta = cam.photo.meta
             if "DJI/RtkFlag" in meta.keys() and meta["DJI/RtkFlag"] != "50":
                 not_fixed += 1
     if not_fixed:
-        say("UYARI: %d fotoğrafta RTK fix yok (RtkFlag != 50). Bu kameralar için 0.04 m doğruluk iyimser; "
+        say("UYARI: %d fotoğrafta RTK fix yok (RtkFlag != 50). Kamera doğruluklarını ve "
             "MRK/Timestamp dosyalarını kontrol edin." % not_fixed)
     removed = 0
     if o["gradual_selection"] and gradual:

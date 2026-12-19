@@ -25,6 +25,8 @@ Python without opening the interface. No server, no extra Python packages.
 
 The agent talks to you in your own language. The instruction files and script messages are written in Turkish.
 
+**[PPK](.claude/skills/metashape-drone-survey/references/ppk.md)**  Audit GNSS files, import camera centres or process DJI MRK and RINEX with RTKLIB. No field validation yet. Guide in Turkish.
+
 ## What it does
 
 - Image Quality check (lists photos below 0.5; does not delete them)
@@ -51,6 +53,8 @@ Install
 ```
 
 The agent follows [KURULUM.md](KURULUM.md): checks git, downloads the repository, finds Metashape for your operating
+
+Setup checks for RTKLIB’s `rnx2rtkp` and installs it automatically if missing. macOS and Linux require a C compiler and make. Windows downloads the official executable. Downloads are verified with SHA-256.
 system and asks you to confirm the path. With Claude Code it also installs the skill into `~/.claude/skills`.
 To update, send the same message again.
 

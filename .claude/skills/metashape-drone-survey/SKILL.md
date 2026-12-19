@@ -1,6 +1,6 @@
 ---
 name: metashape-drone-survey
-description: Agisoft Metashape Professional 2.1 ile drone fotogrametri işleme hattı (Image Quality, Align Photos, YKN/GCP marker, check point, camera optimization, MASTER_FINAL_ALIGNMENT, 4 PART, point cloud, ground classification, Stereo70 + H_MN, DEM, Arc/Info ASCII Grid). Kullanıcı drone ölçülerini/fotoğraflarını işlemek, dengelemek, render almak, hizalamak, YKN/marker/check point, nokta bulutu, zemin sınıflandırma, DEM/ASC ya da Metashape/Agisoft dediğinde, yalnız tek bir adımı istese bile bu skill'i kullan. Kullanıcı yalnız "Yeni Projeye Başla" (İngilizce "Start New Project") yazdığında da (başka ayrıntı vermese bile) bu skill'i kullan ve proje klasörünü sor. Kurulum ("Kur"), Metashape yolunun ayarlanması ve kamulaştırma ya da başka bir sınır dosyasıyla (DXF/DWG) tie point temizliği için de kullan.
+description: Agisoft Metashape Professional 2.1 ile drone fotogrametri işleme hattı (PPK, RTKLIB, GNSS, RINEX, MRK, Image Quality, Align Photos, YKN/GCP marker, check point, camera optimization, MASTER_FINAL_ALIGNMENT, 4 PART, point cloud, ground classification, Stereo70 + H_MN, DEM, Arc/Info ASCII Grid). Kullanıcı drone ölçülerini/fotoğraflarını işlemek, dengelemek, render almak, hizalamak, YKN/marker/check point, nokta bulutu, zemin sınıflandırma, DEM/ASC ya da Metashape/Agisoft dediğinde, yalnız tek bir adımı istese bile bu skill'i kullan. Kullanıcı yalnız "Yeni Projeye Başla" (İngilizce "Start New Project") yazdığında da (başka ayrıntı vermese bile) bu skill'i kullan ve proje klasörünü sor. Kurulum ("Kur"), Metashape yolunun ayarlanması ve kamulaştırma ya da başka bir sınır dosyasıyla (DXF/DWG) tie point temizliği için de kullan.
 compatibility: macOS (denendi), Windows ve Linux (denenmedi), Agisoft Metashape Professional 2.1.x (lisanslı). Ek Python paketi gerekmez.
 ---
 
@@ -13,6 +13,8 @@ Scriptler Metashape'in kendi Python'unda, arayüz olmadan çalışır:
 ```
 
 Windows'ta: `powershell -ExecutionPolicy Bypass -File <skill>\scripts\msdrone.ps1 <komut> <config.json>`.
+
+**RTKLIB ve Metashape kurulumu** — Kurucu PPK için `rnx2rtkp` aracını otomatik kurar. Çıktıda RTKLIB yolunu doğrula.
 
 **Metashape yolu:** ilk kullanımda `scripts/setup.sh` (Windows: `setup.ps1`) çalıştır, bulunan yolu kullanıcıya göster ve
 onaylat (örn. `/Applications/MetashapePro.app`, `C:\Program Files\Agisoft\Metashape Pro\metashape.exe`). Başka yerdeyse
@@ -41,6 +43,10 @@ Proje hazırsa:
 Uzun komutları (align, cloud, dem) arka planda çalıştır; büyük setlerde saatler sürer.
 `optimize` ve `transform` sonrasında RMSE tablosunu kullanıcıya göster. Check point hatası kontrolün 2-3 katıysa ya da
 10 cm'yi aşıyorsa dur, hatalı YKN/pini ara. `export-asc` PART bindirme farkının medyanı birkaç cm olmalı.
+
+## GNSS ve PPK
+Yeni projede `status` sonrası `gnss-audit` çalıştır. PPK için [ppk.md](references/ppk.md) adımlarını hizalamadan önce izle.
+Kamera koordinatları ve YKN listelerini ayrı işle. Romanya dışında hedef datum, yükseklik ve sınır CRS ayarlarını doğrula.
 
 ## Marker işaretleme (adım 4)
 Kodlu hedef yoksa markerları görüntüden sen işaretlersin.

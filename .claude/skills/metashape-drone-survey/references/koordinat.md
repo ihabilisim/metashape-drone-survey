@@ -16,5 +16,6 @@ KUZEY, "Y" DOĞU'dur; varsayılan `"nyxz"` buna göredir. Listeniz doğu, kuzey 
 
 ## Kamera referansı
 Optimizasyonda kamera GPS'i varsayılan olarak **açıktır** (`optimize.use_camera_reference: true`, 0.04/0.04/0.06 m).
-Fotoğraflarda RTK fix yoksa (DJI RtkFlag != 50) `optimize` uyarır; o durumda ayarı `false` yapmayı kullanıcıya sorun.
+Özel kamera doğrulukları korunur. [PPK](ppk.md) aktarılmış kameralar kendi çözüm kalitelerini kullanır.
+Diğer fotoğraflarda RTK fix yoksa (DJI RtkFlag != 50) `optimize` uyarır; o durumda ayarı `false` yapmayı kullanıcıya sorun.
 `transform` kamera referanslarını her zaman kapatır (düşey sistem farkı).

@@ -2,11 +2,67 @@
 #   setup.ps1                  bulunan yolları listeler, tek ise kaydeder
 #   setup.ps1 -Set "<yol>"     kullanıcının verdiği metashape.exe yolunu kaydeder
 #   setup.ps1 -Claude          skill'i ayrıca %USERPROFILE%\.claude\skills altına kurar
-param([string]$Set = "", [switch]$Claude)
+param([string]$Set = "", [switch]$Claude, [switch]$SkipRtklib)
 $ErrorActionPreference = "Stop"
 $base = Join-Path $env:USERPROFILE ".metashape-drone-survey"
 $skill = Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Force -Path $base | Out-Null
+
+function Test-RtklibCli([string]$Path) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Path
+    $psi.Arguments = '-?'
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    try {
+        $stdout = $proc.StandardOutput.ReadToEndAsync()
+        $stderr = $proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit(15000)) {
+            $proc.Kill()
+            throw "[KUR] STOP RTKLIB zaman aşımı"
+        }
+        if ($proc.ExitCode -ne 0 -or ($stdout.Result + $stderr.Result) -notmatch 'usage:\s*rnx2rtkp') {
+            throw "[KUR] STOP RTKLIB doğrulanamadı: $Path"
+        }
+    } finally { $proc.Dispose() }
+}
+
+function Install-RtklibCli {
+    $folder = Join-Path $base 'bin'
+    $target = Join-Path $folder 'rnx2rtkp.exe'
+    $existing = $env:MSD_RNX2RTKP
+    if (-not $existing -and (Test-Path -LiteralPath $target -PathType Leaf)) { $existing = $target }
+    if (-not $existing) {
+        $app = Get-Command rnx2rtkp.exe -CommandType Application -ErrorAction SilentlyContinue
+        if ($app) { $existing = $app.Source }
+    }
+    if ($existing) {
+        Test-RtklibCli $existing
+        Write-Output "[KUR] RTKLIB hazır: $existing"
+        return
+    }
+    $revision = 'a28fe19b627956c7bc7f447472b752b74e9d2cbe'
+    $sha = '759741a5593c918f91d53612b6d0137d6d497dbccdda81a55c2c032d3e260d47'
+    $url = "https://raw.githubusercontent.com/tomojitakasu/RTKLIB_bin/$revision/bin/rnx2rtkp.exe"
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    $temp = Join-Path $folder ([guid]::NewGuid().ToString() + '.exe')
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $temp -TimeoutSec 120
+        if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $sha) {
+            throw "[KUR] STOP RTKLIB SHA-256 uyuşmadı."
+        }
+        Test-RtklibCli $temp
+        [System.IO.File]::Move($temp, $target)
+        Write-Output "[KUR] RTKLIB 2.4.2 kuruldu: $target"
+    } finally {
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
+    }
+}
+
+if (-not $SkipRtklib) { Install-RtklibCli }
 
 if ($Claude) {
     $dest = Join-Path $env:USERPROFILE ".claude\skills\metashape-drone-survey"

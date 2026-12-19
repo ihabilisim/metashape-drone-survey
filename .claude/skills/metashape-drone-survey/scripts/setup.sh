@@ -5,10 +5,12 @@
 #   setup.sh --claude         skill'i ayrıca ~/.claude/skills altına kurar
 CONF="$HOME/.metashape-drone-survey/metashape_path"
 SKILL="$(cd "$(dirname "$0")/.." && pwd)"
-SET=""; CLAUDE=0
+set -e
+SET=""; CLAUDE=0; RTKLIB=1
 while [ $# -gt 0 ]; do
   case "$1" in
-    --set) SET="$2"; shift 2 ;;
+    --set) [ -n "${2:-}" ] || { echo "[KUR] STOP --set için yol gerekli"; exit 2; }; SET="$2"; shift 2 ;;
+    --skip-rtklib) RTKLIB=0; shift ;;
     --claude) CLAUDE=1; shift ;;
     *) echo "[KUR] ERROR bilinmeyen seçenek: $1"; exit 1 ;;
   esac
@@ -33,6 +35,10 @@ find_all() {
   fi
 }
 
+if [ "$RTKLIB" = 1 ]; then
+  bash "$SKILL/scripts/install-rtklib.sh"
+fi
+
 if [ "$CLAUDE" = 1 ]; then
   DEST="$HOME/.claude/skills/metashape-drone-survey"
   if [ "$SKILL" != "$DEST" ]; then
@@ -48,9 +54,9 @@ fi
 if [ -n "$SET" ]; then
   FOUND="$(exe_of "$SET")"
 else
-  FOUND="$(find_all)"
+  FOUND="$(find_all || true)"
 fi
-N=$(printf '%s' "$FOUND" | grep -c .)
+N=$(printf '%s' "$FOUND" | grep -c . || true)
 if [ "$N" = 0 ]; then
   echo "[KUR] STOP Metashape bulunamadı. Kullanıcıdan yolunu alıp: setup.sh --set \"<yol>\""; exit 2
 fi
@@ -64,6 +70,6 @@ mkdir -p "$(dirname "$CONF")"; printf '%s\n' "$FOUND" > "$CONF"
 SHOWN="${FOUND%/Contents/MacOS/*}"
 echo "[KUR] OK işletim sistemi: $(uname) | Metashape: $SHOWN"
 if [ "$(uname)" = "Darwin" ]; then
-  V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$SHOWN/Contents/Info.plist" 2>/dev/null)
+  V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$SHOWN/Contents/Info.plist" 2>/dev/null || true)
   echo "[KUR] sürüm: ${V:-okunamadı} (scriptler 2.1.3 ile denendi; Professional lisansı gerekir)"
 fi
